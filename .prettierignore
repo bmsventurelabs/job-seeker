@@ -1,0 +1,11 @@
+pnpm-lock.yaml
+*.md
+dist/
+out/
+.output/
+.wxt/
+# written by drizzle-kit
+packages/db/drizzle/
+test-results/
+playwright-report/
+apps/site/public/

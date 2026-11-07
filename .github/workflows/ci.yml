@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# tools/ci-local.sh runs the same steps locally (pnpm ci:local): keep the two in step.
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6 # version comes from "packageManager" in package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      # Postgres (pgvector) and MinIO for the integration tests; REQUIRE_SERVICES makes them fail, not skip,
+      # when a service is missing.
+      - run: docker compose up -d --wait
+      - run: pnpm test
+        env:
+          REQUIRE_SERVICES: '1'
+      - run: docker build -f apps/api/Dockerfile .
+      - run: docker build -f apps/worker/Dockerfile .
+      - run: pnpm build

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "ui": "stream",
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**", "out/**", ".output/**"],
+      "passThroughEnv": ["WXT_API_URL"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    },
+    "lint": {},
+    "typecheck": {},
+    "test": {
+      "outputs": [],
+      "passThroughEnv": ["REQUIRE_SERVICES", "TEST_DATABASE_URL", "TEST_S3_ENDPOINT"]
+    }
+  }
+}

@@ -1,0 +1,4 @@
+{
+  "extends": "@job-seeker/config/tsconfig.base.json",
+  "include": ["src"]
+}

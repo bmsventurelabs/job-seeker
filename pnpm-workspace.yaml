@@ -1,0 +1,16 @@
+packages:
+  - apps/*
+  - packages/*
+
+# One version of each shared tool across the repo. Packages refer to these as "catalog:".
+catalog:
+  '@types/node': 24.19.2
+  eslint: 10.12.0
+  prettier: 3.9.10
+  tsx: 4.23.15
+  typescript: 6.0.3
+  vitest: 5.0.4
+  zod: 4.6.7
+
+onlyBuiltDependencies:
+  - esbuild

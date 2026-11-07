@@ -1,0 +1,156 @@
+# Production on one server (xneelo Cloud): everything Job Seeker runs, as containers. deploy.sh builds and starts
+# it with the server's settings:
+#
+#   docker compose --env-file /etc/jobseeker/jobseeker.env -f deploy/compose.yml <command>
+#
+# /etc/jobseeker/jobseeker.env fills the ${…} below (hosts, Postgres and Garage secrets, the Cloudflare token);
+# /etc/jobseeker/app.env holds the api's and worker's secrets. Templates: jobseeker.env.example, app.env.example.
+# Data lives on the data volume (DATA_DIR, /mnt/data): Postgres, Garage, Caddy's certificates, backups.
+name: jobseeker
+
+services:
+  # TLS for every host and the only container with published ports.
+  caddy:
+    build: ./caddy
+    image: jobseeker-caddy
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    environment:
+      API_HOST: ${API_HOST:?}
+      FILES_HOST: ${FILES_HOST:?}
+      SITE_HOST: ${SITE_HOST:?}
+      ACME_EMAIL: ${ACME_EMAIL:?}
+      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:?}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${DATA_DIR:-/mnt/data}/caddy:/data
+    networks:
+      default:
+        # The api and worker reach the bucket at its public address (presigned URLs must carry it); this
+        # sends them straight to Caddy instead of out and back in through the server's public IP.
+        aliases:
+          - ${FILES_HOST:?}
+
+  api:
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    # One image per commit, so deploy.sh can go back to the previous one without building.
+    image: jobseeker-api:${GIT_COMMIT_SHA:-dev}
+    restart: unless-stopped
+    # SIGTERM → SIGKILL: time to finish requests (the api gives up after 25 s).
+    stop_grace_period: 30s
+    env_file: ${APP_ENV_FILE:-/etc/jobseeker/app.env}
+    environment:
+      NODE_ENV: production
+      PORT: '3000'
+      LOG_LEVEL: info
+      APP_ENV: production
+      GIT_COMMIT_SHA: ${GIT_COMMIT_SHA:-dev}
+      PUBLIC_URL: https://${API_HOST:?}
+      S3_ENDPOINT: https://${FILES_HOST:?}
+      S3_REGION: garage
+      S3_FORCE_PATH_STYLE: 'true'
+    healthcheck:
+      # node:24-slim has no curl.
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: ..
+      dockerfile: apps/worker/Dockerfile
+    image: jobseeker-worker:${GIT_COMMIT_SHA:-dev}
+    restart: unless-stopped
+    # Running jobs get 25 s to finish.
+    stop_grace_period: 30s
+    env_file: ${APP_ENV_FILE:-/etc/jobseeker/app.env}
+    environment:
+      NODE_ENV: production
+      PORT: '8080'
+      LOG_LEVEL: info
+      APP_ENV: production
+      GIT_COMMIT_SHA: ${GIT_COMMIT_SHA:-dev}
+      S3_ENDPOINT: https://${FILES_HOST:?}
+      S3_REGION: garage
+      S3_FORCE_PATH_STYLE: 'true'
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:8080/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # The website: apps/site, static files behind nginx.
+  site:
+    build: ../apps/site
+    image: jobseeker-site:${GIT_COMMIT_SHA:-dev}
+    restart: unless-stopped
+    environment:
+      PORT: '8080'
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:8080/healthz']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # Postgres with pgvector, the same image as docker-compose.yml at the repo root. No published port.
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg18-trixie
+    restart: unless-stopped
+    shm_size: 128mb
+    environment:
+      POSTGRES_USER: jobseeker
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: jobseeker
+    volumes:
+      # Postgres 18 images keep their data in a versioned folder under /var/lib/postgresql.
+      - ${DATA_DIR:-/mnt/data}/postgres:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U jobseeker -d jobseeker']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # The bucket: CVs and cover letters. S3 API on :3900, reached through Caddy at FILES_HOST. Set up once with
+  # deploy/garage-init.sh.
+  garage:
+    image: dxflrs/garage:v2.4.1
+    restart: unless-stopped
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:?}
+    volumes:
+      - ./garage.toml:/etc/garage.toml:ro
+      # Metadata and objects together: losing the metadata loses the objects, so both stay on the data volume.
+      - ${DATA_DIR:-/mnt/data}/garage/meta:/var/lib/garage/meta
+      - ${DATA_DIR:-/mnt/data}/garage/data:/var/lib/garage/data
+    healthcheck:
+      test: ['CMD', '/garage', 'status']
+      interval: 30s
+      timeout: 10s
+      retries: 3

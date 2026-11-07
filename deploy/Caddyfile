@@ -1,0 +1,39 @@
+# Every public host, with TLS from Let's Encrypt over Cloudflare DNS (the token is limited to the zone's DNS).
+{
+	email {$ACME_EMAIL}
+	acme_dns cloudflare {$CLOUDFLARE_API_TOKEN}
+	servers {
+		# Requests through Cloudflare's proxy carry the visitor's address in CF-Connecting-IP; it's believed
+		# only from Cloudflare's own ranges (https://www.cloudflare.com/ips/, checked 2026-10-22).
+		trusted_proxies static 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
+		client_ip_headers CF-Connecting-IP
+	}
+}
+
+# The api (proxied by Cloudflare).
+{$API_HOST} {
+	reverse_proxy api:3000 {
+		# The visitor's address as the only X-Forwarded-For entry: the api trusts one proxy hop.
+		header_up X-Forwarded-For {client_ip}
+		# Streams go out as they're written.
+		flush_interval -1
+		# While a deploy restarts the api, requests wait for it instead of failing.
+		lb_try_duration 30s
+		lb_try_interval 1s
+	}
+}
+
+# The bucket (DNS only, not proxied: uploads and downloads go straight here). The Host header passes
+# through unchanged, so presigned URLs still verify.
+{$FILES_HOST} {
+	reverse_proxy garage:3900 {
+		lb_try_duration 10s
+	}
+}
+
+# The website (proxied by Cloudflare).
+{$SITE_HOST}, www.{$SITE_HOST} {
+	reverse_proxy site:8080 {
+		header_up X-Forwarded-For {client_ip}
+	}
+}

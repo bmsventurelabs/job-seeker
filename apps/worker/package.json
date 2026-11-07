@@ -1,0 +1,47 @@
+{
+  "name": "@job-seeker/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=.env src/index.ts",
+    "build": "tsdown",
+    "start": "node dist/index.mjs",
+    "lint": "eslint .",
+    "typecheck": "tsc -p .",
+    "test": "vitest run",
+    "try-cv": "tsx --env-file-if-exists=.env src/try-cv.ts"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "3.1152.0",
+    "@aws-sdk/s3-request-presigner": "3.1152.0",
+    "@mastra/core": "1.82.0",
+    "@mastra/pg": "1.35.0",
+    "@sentry/node": "10.75.0",
+    "drizzle-orm": "0.45.4",
+    "officeparser": "8.1.1",
+    "pg": "8.23.1",
+    "pg-boss": "12.38.0",
+    "pino": "10.4.0",
+    "word-extractor": "1.0.4",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@job-seeker/config": "workspace:*",
+    "@job-seeker/contracts": "workspace:*",
+    "@job-seeker/core": "workspace:*",
+    "@job-seeker/db": "workspace:*",
+    "@job-seeker/embeddings": "workspace:*",
+    "@job-seeker/llm": "workspace:*",
+    "@job-seeker/observability": "workspace:*",
+    "@job-seeker/storage": "workspace:*",
+    "@types/node": "catalog:",
+    "@types/pg": "8.23.1",
+    "eslint": "catalog:",
+    "fflate": "0.8.3",
+    "tsdown": "0.23.1",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

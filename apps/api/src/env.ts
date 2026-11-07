@@ -1,0 +1,59 @@
+import { ExtensionId } from '@job-seeker/contracts';
+import { StorageEnv } from '@job-seeker/storage';
+import { z } from 'zod';
+
+// Read once at startup; a missing or malformed variable stops the process with a clear message.
+const Env = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORT: z.coerce.number().int().positive().default(3000),
+    LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+    // Postgres on the compose network (deploy/compose.yml), or localhost in development.
+    DATABASE_URL: z.url(),
+    // Set by deploy/deploy.sh on every deploy: the commit running, and "production".
+    GIT_COMMIT_SHA: z.string().optional(),
+    APP_ENV: z.string().optional(),
+    // Error reports: error-level log lines go to Sentry. Off when unset.
+    SENTRY_DSN: z.url().optional(),
+    // The api's address as browsers reach it: the Google callback, the access tokens' issuer.
+    PUBLIC_URL: z.url().optional(),
+    // HS256 key for access tokens; `openssl rand -base64 48`.
+    AUTH_JWT_SECRET: z.string().min(32, 'AUTH_JWT_SECRET must be at least 32 characters'),
+    // Google sign-in is off (503) until both are set.
+    GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+    GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+    // The extensions a sign-in may hand its code to, comma-separated.
+    EXTENSION_IDS: z
+      .string()
+      .transform((v) =>
+        v
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+      )
+      .pipe(z.array(ExtensionId).min(1)),
+  })
+  .superRefine((env, ctx) => {
+    if (!!env.GOOGLE_CLIENT_ID !== !!env.GOOGLE_CLIENT_SECRET) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['GOOGLE_CLIENT_ID'],
+        message: 'set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither',
+      });
+    }
+  })
+  .transform((env) => ({ ...env, PUBLIC_URL: (env.PUBLIC_URL ?? `http://localhost:${env.PORT}`).replace(/\/+$/, '') }));
+
+export type Env = z.infer<typeof Env> & {
+  /** The bucket, when S3_ENDPOINT is set (all S3_* variables are then required). */
+  storage?: StorageEnv;
+};
+
+export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
+  const parsed = Env.safeParse(source);
+  if (!parsed.success) throw new Error(`Invalid environment:\n${z.prettifyError(parsed.error)}`);
+  if (!source.S3_ENDPOINT) return parsed.data;
+  const storage = StorageEnv.safeParse(source);
+  if (!storage.success) throw new Error(`Invalid environment:\n${z.prettifyError(storage.error)}`);
+  return { ...parsed.data, storage: storage.data };
+}

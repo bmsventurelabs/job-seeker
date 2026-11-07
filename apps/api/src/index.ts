@@ -1,0 +1,80 @@
+import type { Server } from 'node:http';
+import { createDatabase, type Database, ping, type Queue, startQueue } from '@job-seeker/db';
+import { flushSentry, sentryLogHooks, startSentry } from '@job-seeker/observability';
+import { createStorage } from '@job-seeker/storage';
+import { pino } from 'pino';
+import { createApp } from './app';
+import { googleAuth } from './auth/google';
+import { loadEnv } from './env';
+import { createMastra } from './mastra';
+import { mastraRoutes } from './mastra/routes';
+
+const env = loadEnv();
+const version = env.GIT_COMMIT_SHA?.slice(0, 7) ?? 'dev';
+startSentry({ dsn: env.SENTRY_DSN, service: 'api', release: version, environment: env.APP_ENV });
+const logger = pino({ level: env.LOG_LEVEL, ...sentryLogHooks() });
+
+// Filled in as startup proceeds; shutdown closes whatever has been opened.
+const open: { database?: Database; mastra?: { close(): Promise<void> }; queue?: Queue; server?: Server } = {};
+
+// Docker sends SIGTERM on redeploy: stop accepting, finish in-flight requests, close connections, exit.
+// Handlers go before startup so a SIGTERM while connecting still shuts down cleanly (the Dockerfile's
+// tini forwards it). deploy/compose.yml gives 30 s (stop_grace_period) before SIGKILL.
+let stopping = false;
+async function shutdown(signal: string) {
+  if (stopping) return;
+  stopping = true;
+  logger.info({ signal }, 'shutting down');
+  setTimeout(() => process.exit(1), 25_000).unref();
+  const { server, mastra, queue, database } = open;
+  if (server) {
+    const closed = new Promise((resolve) => server.close(resolve));
+    server.closeIdleConnections();
+    await closed;
+  }
+  await mastra?.close().catch((err: unknown) => logger.error({ err }, 'mastra close failed'));
+  await queue?.stop(5_000).catch((err: unknown) => logger.error({ err }, 'queue close failed'));
+  await database?.close();
+  await flushSentry();
+  process.exit(0);
+}
+process.once('SIGTERM', () => void shutdown('SIGTERM'));
+process.once('SIGINT', () => void shutdown('SIGINT'));
+
+const database = (open.database = createDatabase(env.DATABASE_URL));
+const ai = (open.mastra = createMastra(env.DATABASE_URL));
+const mastra = await mastraRoutes(ai.mastra);
+// The api only sends jobs; the worker handles them.
+const queue = (open.queue = await startQueue(env.DATABASE_URL, {
+  role: 'sender',
+  onError: (err) => logger.error({ err }, 'queue error'),
+}));
+const storage = env.storage && createStorage(env.storage);
+// Locally the MinIO bucket has to be made; production's is made by deploy/garage-init.sh.
+if (storage && env.NODE_ENV === 'development') await storage.ensureBucket();
+
+const google =
+  env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
+    ? googleAuth(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET, `${env.PUBLIC_URL}/auth/google/callback`)
+    : undefined;
+
+if (!stopping) {
+  const server = (open.server = createApp({
+    logger,
+    version,
+    checkDb: () => ping(database.db),
+    auth: {
+      db: database.db,
+      publicUrl: env.PUBLIC_URL,
+      jwtSecret: env.AUTH_JWT_SECRET,
+      extensionIds: env.EXTENSION_IDS,
+      google,
+    },
+    mastra,
+    profiles: { db: database.db, storage, sendJob: queue.send },
+  }).listen(env.PORT, () => {
+    logger.info({ port: env.PORT, version, publicUrl: env.PUBLIC_URL, google: !!google }, 'api listening');
+  }));
+  // Longer than a typical proxy idle timeout (60 s), so the proxy, not Node, closes idle connections.
+  server.keepAliveTimeout = 65_000;
+}

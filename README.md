@@ -1,0 +1,82 @@
+# Job Seeker
+
+A Chrome extension for South African job seekers, backed by one server on xneelo Cloud. The design is in
+`docs/Job Seeker — Architecture Plan.md`, next to this repo's folder, and the screens in
+`docs/Job Seeker Extension UI.html`. This is Phase 0: the foundations.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `apps/extension` | WXT + React: side panel, service worker (the content script and `adapters/` arrive with autofill) |
+| `apps/api` | Express 5 + Mastra: sign-in, routes |
+| `apps/worker` | pg-boss jobs running Mastra workflows |
+| `apps/site` | Landing page and privacy policy, static behind nginx |
+| `packages/db` | Drizzle schema, migrations, job queue |
+| `packages/contracts` | Zod schemas shared by extension, api and worker |
+| `packages/core` | Pure logic: scoring rules, field matching |
+| `packages/llm` | Claude client and prompts |
+| `packages/embeddings` | Vectors for profiles and jobs |
+| `packages/storage` | S3 client for Garage |
+| `packages/observability` | pino + Sentry |
+| `packages/config` | tsconfig + ESLint |
+| `deploy` | The production server: see `deploy/README.md` |
+
+## Run it locally
+
+Needs Node 24, pnpm and Docker.
+
+```bash
+pnpm install
+```
+
+```bash
+pnpm services:up
+```
+
+```bash
+cp apps/api/.env.example apps/api/.env && cp apps/worker/.env.example apps/worker/.env
+```
+
+For real sign-in, set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `apps/api/.env`: `deploy/README.md`,
+"Google sign-in".
+
+```bash
+DATABASE_URL=postgres://jobseeker:jobseeker@localhost:54330/jobseeker pnpm --filter @job-seeker/db migrate
+```
+
+```bash
+pnpm dev
+```
+
+Then in Chrome: `chrome://extensions` → Developer mode → **Load unpacked** → `apps/extension/.output/chrome-mv3-dev`.
+Click the toolbar icon to open the side panel.
+
+## Check it
+
+```bash
+pnpm ci:local
+```
+
+The end-to-end test runs the built extension in Chromium against the real api, Postgres and Mastra, with only
+Google's page stood in. Once, `pnpm --filter @job-seeker/extension exec playwright install chromium`; then:
+
+```bash
+pnpm --filter @job-seeker/extension e2e
+```
+
+## Rules worth keeping
+
+- **The user always submits.** The extension fills forms; a person presses Submit.
+- **Keys stay on the server.** Everything in `apps/extension` ships to users.
+- **Every route checks ownership.** Mastra's built-in routes can't, so `apps/api/src/mastra/routes.ts` lets through
+  only what's listed there, and takes the user from the access token, never from the request.
+- **The panel holds no tokens.** It asks the service worker, which is the only part that calls the api.
+
+## Trying the CV parser
+
+There are no screens yet, so this is how to run the plan's Phase 1 test (5 real CVs, every core field right). It needs `ANTHROPIC_API_KEY` in `apps/worker/.env`, stores nothing, and prints the person's details to the terminal.
+
+```bash
+pnpm --filter @job-seeker/worker try-cv /path/to/cv.pdf
+```

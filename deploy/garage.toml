@@ -1,0 +1,17 @@
+# Garage, one node: the S3-compatible bucket. Secrets come from the environment (GARAGE_RPC_SECRET,
+# GARAGE_ADMIN_TOKEN, set in compose.yml from /etc/jobseeker/jobseeker.env).
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+db_engine = "sqlite"
+replication_factor = 1
+
+rpc_bind_addr = "[::]:3901"
+rpc_public_addr = "127.0.0.1:3901"
+
+[s3_api]
+# The api signs with S3_REGION=garage. No root_domain: path-style URLs only (S3_FORCE_PATH_STYLE=true).
+s3_region = "garage"
+api_bind_addr = "[::]:3900"
+
+[admin]
+api_bind_addr = "[::]:3903"

@@ -1,0 +1,22 @@
+{
+  "name": "@job-seeker/embeddings",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Search vectors through OpenRouter (text-embedding-3-large, 3072 dims), zero data retention required",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@job-seeker/config": "workspace:*",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

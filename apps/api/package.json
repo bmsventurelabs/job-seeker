@@ -1,0 +1,48 @@
+{
+  "name": "@job-seeker/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=.env src/index.ts",
+    "build": "tsdown",
+    "start": "node dist/index.mjs",
+    "lint": "eslint .",
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "3.1152.0",
+    "@aws-sdk/s3-request-presigner": "3.1152.0",
+    "@mastra/core": "1.82.0",
+    "@mastra/express": "1.5.26",
+    "@mastra/pg": "1.35.0",
+    "@sentry/node": "10.75.0",
+    "arctic": "3.7.0",
+    "drizzle-orm": "0.45.4",
+    "express": "5.3.0",
+    "express-rate-limit": "8.7.1",
+    "helmet": "8.3.0",
+    "jose": "6.2.12",
+    "pg": "8.23.1",
+    "pg-boss": "12.38.0",
+    "pino": "10.4.0",
+    "pino-http": "11.0.0",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@job-seeker/config": "workspace:*",
+    "@job-seeker/contracts": "workspace:*",
+    "@job-seeker/core": "workspace:*",
+    "@job-seeker/db": "workspace:*",
+    "@job-seeker/observability": "workspace:*",
+    "@job-seeker/storage": "workspace:*",
+    "@types/express": "5.0.6",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "tsdown": "0.23.1",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

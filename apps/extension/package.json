@@ -1,0 +1,35 @@
+{
+  "name": "@job-seeker/extension",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wxt",
+    "build": "wxt build --mode development",
+    "postinstall": "wxt prepare",
+    "lint": "eslint .",
+    "typecheck": "wxt prepare && tsc -p .",
+    "test": "vitest run",
+    "e2e": "E2E=1 WXT_API_URL=http://localhost:3199 wxt build --mode development && playwright test",
+    "build:store": "wxt build"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@job-seeker/config": "workspace:*",
+    "@job-seeker/contracts": "workspace:*",
+    "@playwright/test": "1.64.0",
+    "@types/node": "catalog:",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "@wxt-dev/module-react": "1.2.2",
+    "eslint": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "wxt": "0.21.5"
+  }
+}

@@ -1,0 +1,10 @@
+# 02:15 server time (Africa/Johannesburg), before the 03:30 update reboots. Catches up after downtime.
+[Unit]
+Description=Job Seeker: nightly database backup
+
+[Timer]
+OnCalendar=*-*-* 02:15:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

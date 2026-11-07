@@ -1,0 +1,17 @@
+# Docker builds start from the repo root (turbo prune picks the packages each app needs).
+**/node_modules
+**/dist
+**/out
+**/.turbo
+**/.output
+**/.wxt
+**/.env
+**/.env.*
+!**/.env.example
+.git
+.github
+tools
+*.md
+!**/README.md
+deploy/app.env
+deploy/jobseeker.env
