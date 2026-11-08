@@ -1,0 +1,92 @@
+<!doctype html>
+<!--
+  PNet's own application ("Easy Apply", www.pnet.co.za/job/<id>/application/smart-apply, signed in), for the autofill
+  smoke test. The data-testid marks follow PNet's live apply bundles (read 2026-11-08); the layout around them is an
+  example. Name and email come from the PNet profile, read-only. The script stands in for PNet's.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Apply - Creditors Controller | PNet</title>
+  </head>
+  <body>
+    <main>
+      <form data-testid="smart-apply-form-container">
+        <section>
+          <h2>Your details</h2>
+          <label for="genesis-form-element-:r1:">Full name</label>
+          <input
+            id="genesis-form-element-:r1:"
+            name="fullName"
+            value="Thandi Nkosi"
+            readonly
+            data-testid="fullNameNotEditable"
+          />
+          <label for="genesis-form-element-:r2:">Email</label>
+          <input
+            id="genesis-form-element-:r2:"
+            name="email"
+            value="thandi@example.com"
+            readonly
+            data-testid="emailNotEditable"
+          />
+          <div data-testid="group-input-phoneNumber">
+            <label for="genesis-form-element-:r3:">Phone number</label>
+            <select data-testid="select-phoneNumber-code" name="phoneNumber.code" aria-label="Country code">
+              <option>+254</option>
+              <option selected>+27</option>
+            </select>
+            <input
+              id="genesis-form-element-:r3:"
+              name="phoneNumber.number"
+              data-testid="input-phoneNumber-main"
+              type="tel"
+            />
+          </div>
+        </section>
+        <section data-testid="cvUpload">
+          <h2>CV</h2>
+          <div data-testid="uploaderDropbox">
+            <button type="button">Upload CV</button>
+            <input type="file" style="display: none" />
+          </div>
+          <div class="chosen"></div>
+        </section>
+        <section data-testid="coverLetter">
+          <h2>Cover letter (optional)</h2>
+          <label for="cover-upload">Upload a cover letter</label>
+          <input id="cover-upload" type="file" style="display: none" />
+        </section>
+        <section data-testid="ScreeningQuestions">
+          <fieldset>
+            <legend>Are you willing to work shifts? *</legend>
+            <label><input type="radio" name="screening.q1" value="Yes" required /> Yes</label>
+            <label><input type="radio" name="screening.q1" value="No" /> No</label>
+          </fieldset>
+        </section>
+        <div data-testid="optional-consents-container">
+          <label
+            ><input
+              type="checkbox"
+              name="candidateConsents.candidateSearchable"
+              data-testid="searchabilityConsentCheckbox"
+            />
+            Let recruiters find my profile</label
+          >
+        </div>
+        <button type="button" data-testid="submit-button">Send application</button>
+      </form>
+    </main>
+    <script>
+      const upload = document.querySelector('[data-testid="uploaderDropbox"] input');
+      upload.addEventListener('change', () => {
+        const file = upload.files[0];
+        if (file)
+          setTimeout(
+            () => (document.querySelector('.chosen').innerHTML = `<span data-testid="fileName">${file.name}</span>`),
+            200,
+          );
+      });
+    </script>
+  </body>
+</html>

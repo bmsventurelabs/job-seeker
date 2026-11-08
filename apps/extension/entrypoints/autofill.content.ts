@@ -30,16 +30,17 @@ export default defineContentScript({
 
     async function fillAll(request: Extract<PageRequest, { type: 'jobseeker.fill' }>): Promise<FillReport> {
       const report: FillReport = {};
+      // The CV first: an upload can draw the form again (SuccessFactors), dropping what was typed before it.
+      if (request.cv) {
+        const field = scanned.get(request.cv.fieldId);
+        report[request.cv.fieldId] = field ? await fill(field.control, '', request.cv).catch(() => false) : false;
+      }
       // One at a time: an open dropdown would swallow the next field's clicks.
       for (const { fieldId, value } of request.values) {
         const field = scanned.get(fieldId);
         report[fieldId] = field
           ? await fill(field.control, field.format ? field.format(value) : value).catch(() => false)
           : false;
-      }
-      if (request.cv) {
-        const field = scanned.get(request.cv.fieldId);
-        report[request.cv.fieldId] = field ? await fill(field.control, '', request.cv).catch(() => false) : false;
       }
       return report;
     }

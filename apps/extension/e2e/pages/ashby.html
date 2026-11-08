@@ -1,0 +1,153 @@
+<!doctype html>
+<!--
+  An Ashby application form (jobs.ashbyhq.com/<company>/<id>/application), for the autofill smoke test. The markup
+  follows the live form as read on 2026-11-08: no <form>, one .ashby-application-form-field-entry per field named by
+  data-field-path, Yes / No toggle buttons, a location search, choices as fieldsets, and the diversity survey in its own
+  container. The script stands in for Ashby's.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Finance Manager @ Umoya Energy</title>
+  </head>
+  <body>
+    <div class="ashby-job-posting-right-pane">
+      <div class="ashby-application-form-container">
+        <div class="ashby-application-form-section-container">
+          <div class="ashby-application-form-field-entry" data-field-path="_systemfield_name">
+            <label class="_heading_f7 _required_f7 ashby-application-form-question-title" for="_systemfield_name"
+              >Name</label
+            >
+            <div>
+              <input
+                name="_systemfield_name"
+                required
+                id="_systemfield_name"
+                type="text"
+                class="ashby-application-form-input-text"
+              />
+            </div>
+          </div>
+          <div class="ashby-application-form-field-entry" data-field-path="_systemfield_email">
+            <label class="_heading_f7 _required_f7 ashby-application-form-question-title" for="_systemfield_email"
+              >Email</label
+            >
+            <div>
+              <input
+                name="_systemfield_email"
+                required
+                id="_systemfield_email"
+                type="email"
+                class="ashby-application-form-input-text"
+              />
+            </div>
+          </div>
+          <div class="ashby-application-form-field-entry" data-field-path="_systemfield_resume">
+            <label class="_heading_f7 ashby-application-form-question-title" for="_systemfield_resume">Resume</label>
+            <div class="ashby-application-form-input-file">
+              <input
+                type="file"
+                id="_systemfield_resume"
+                style="position: absolute; width: 1px; height: 1px; overflow: hidden"
+              />
+              <span class="file-name"></span>
+            </div>
+          </div>
+          <div class="ashby-application-form-field-entry" data-field-path="2f73c135">
+            <label class="_heading_f7 _required_f7 ashby-application-form-question-title" for="2f73c135"
+              >LinkedIn Profile</label
+            >
+            <div>
+              <input name="2f73c135" required id="2f73c135" type="text" class="ashby-application-form-input-text" />
+            </div>
+          </div>
+          <div class="ashby-application-form-field-entry" data-field-path="_systemfield_location">
+            <label class="_heading_f7 _required_f7 ashby-application-form-question-title" for="_systemfield_location"
+              >Where are you based?</label
+            >
+            <div class="ashby-application-form-question-description"><p>Please list your city and country.</p></div>
+            <div>
+              <input
+                class="ashby-application-form-input-autocomplete"
+                aria-autocomplete="list"
+                aria-haspopup="listbox"
+                role="combobox"
+                value=""
+              />
+            </div>
+          </div>
+          <div class="ashby-application-form-field-entry" data-field-path="9dbddae8">
+            <label class="_heading_f7 _required_f7 ashby-application-form-question-title" for="9dbddae8"
+              >Will you now or in the future require visa sponsorship?</label
+            >
+            <div class="ashby-application-form-input-yesno">
+              <button class="ashby-application-form-input-yesno-option" aria-pressed="false" data-option="yes">
+                Yes
+              </button>
+              <button class="ashby-application-form-input-yesno-option" aria-pressed="false" data-option="no">
+                No
+              </button>
+              <input type="checkbox" tabindex="-1" name="9dbddae8" style="display: none" />
+            </div>
+          </div>
+          <div class="ashby-application-form-field-entry" data-field-path="f890254e">
+            <label class="_heading_f7 _required_f7 ashby-application-form-question-title" for="f890254e"
+              >What notice period are you on?</label
+            >
+            <textarea required name="f890254e" id="f890254e" class="ashby-application-form-input-textarea"></textarea>
+          </div>
+        </div>
+        <div class="ashby-survey-form-container">
+          <div class="ashby-application-form-container">
+            <div class="ashby-application-form-section-header">Diversity Survey</div>
+            <fieldset class="ashby-application-form-field-entry ashby-application-form-input-radio-group">
+              <label class="_heading_f7 ashby-application-form-question-title" for="8d7dcc65"
+                >What is your gender identity?</label
+              >
+              <div><input type="radio" id="g-0" name="g" /><label for="g-0">Woman</label></div>
+              <div><input type="radio" id="g-1" name="g" /><label for="g-1">Man</label></div>
+            </fieldset>
+          </div>
+        </div>
+        <button class="ashby-application-form-submit-button"><span>Submit Application</span></button>
+      </div>
+    </div>
+    <script>
+      // Yes / No: pressing one releases the other.
+      for (const button of document.querySelectorAll('.ashby-application-form-input-yesno-option')) {
+        button.addEventListener('click', () => {
+          for (const other of button.parentElement.querySelectorAll('button'))
+            other.setAttribute('aria-pressed', 'false');
+          button.setAttribute('aria-pressed', 'true');
+        });
+      }
+      // The location search lists places as you type.
+      const PLACES = ['Durban, KwaZulu-Natal, South Africa', 'Durbanville, Western Cape, South Africa'];
+      const place = document.querySelector('.ashby-application-form-input-autocomplete');
+      place.addEventListener('input', () => {
+        document.querySelector('[role="listbox"]')?.remove();
+        const typed = place.value.toLowerCase();
+        if (!typed) return;
+        const list = document.createElement('div');
+        list.setAttribute('role', 'listbox');
+        for (const name of PLACES.filter((p) => p.toLowerCase().startsWith(typed))) {
+          const option = document.createElement('div');
+          option.setAttribute('role', 'option');
+          option.className = 'ashby-application-form-input-autocomplete-popup-result';
+          option.textContent = name;
+          option.addEventListener('click', () => {
+            place.value = name;
+            list.remove();
+          });
+          list.append(option);
+        }
+        document.body.append(list);
+      });
+      const resume = document.getElementById('_systemfield_resume');
+      resume.addEventListener(
+        'change',
+        () => (document.querySelector('.file-name').textContent = resume.files[0]?.name ?? ''),
+      );
+    </script>
+  </body>
+</html>

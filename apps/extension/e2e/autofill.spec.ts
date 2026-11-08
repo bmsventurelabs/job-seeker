@@ -34,7 +34,10 @@ const question = () => page.locator('.question');
 
 /** Opens a job from the list and presses autofill → the job page it opened. */
 async function autofill(title: string): Promise<Page> {
-  await page.getByRole('listitem').filter({ hasText: title }).getByRole('button').click();
+  const item = page.getByRole('listitem').filter({ hasText: title });
+  // 50 jobs a page, the low scores in no fixed order: it may be on the next.
+  if (!(await item.isVisible())) await page.getByRole('button', { name: 'Show more' }).click();
+  await item.getByRole('button').click();
   const opened = context.waitForEvent('page');
   await page.getByRole('button', { name: 'Open job page & autofill' }).click();
   const job = await opened;
@@ -172,6 +175,116 @@ test('fills a Workday application a page at a time, as the person continues', as
   await job.getByRole('button', { name: 'Save and Continue' }).click();
   await expect(page.getByText('Nothing to fill on this page.')).toBeVisible();
   await shot('workday-review');
+  await backToJobs();
+});
+
+test('fills an Ashby form: toggle buttons, a location search, and the survey left alone', async () => {
+  const job = await autofill('Clerk 6');
+  await expect(page.getByText('✓ Ashby form found')).toBeVisible({ timeout: 10_000 });
+  await expect(job.locator('#_systemfield_name')).toHaveValue('Thandi Nkosi');
+  await expect(job.locator('#_systemfield_email')).toHaveValue('thandi@example.com');
+  await expect(job.locator('[id="2f73c135"]')).toHaveValue('https://www.linkedin.com/in/thandi-nkosi');
+  await expect(job.locator('.ashby-application-form-input-autocomplete')).toHaveValue(
+    'Durban, KwaZulu-Natal, South Africa',
+  );
+  await expect(job.locator('.file-name')).toHaveText('Thandi Nkosi CV.pdf');
+  // The visa answer saved on the Greenhouse form.
+  await expect(job.getByRole('button', { name: 'No' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(row('visa sponsorship')).toContainText('Filled');
+
+  await expect(question()).toContainText('What notice period are you on?');
+  await question().getByRole('textbox', { name: 'Your answer' }).fill('One month');
+  await question().getByRole('button', { name: 'Use this answer' }).click();
+  await expect(question()).toHaveCount(0);
+  await expect(job.locator('[id="f890254e"]')).toHaveValue('One month');
+  await expect(row('gender identity')).toContainText('Left for you');
+  await expect(job.getByRole('radio', { name: 'Woman' })).not.toBeChecked();
+  await shot('ashby-done');
+  await backToJobs();
+});
+
+test('fills any other application form through the fallback, leaving consents and equity questions', async () => {
+  const job = await autofill('Payroll Administrator');
+  await expect(page.getByText('✓ Application form found')).toBeVisible({ timeout: 10_000 });
+  await expect(job.locator('#fname')).toHaveValue('Thandi');
+  await expect(job.locator('#sname')).toHaveValue('Nkosi');
+  await expect(job.locator('input[name="email_address"]')).toHaveValue('thandi@example.com');
+  await expect(job.locator('#cell')).toHaveValue('+27 82 555 0101');
+  expect(await job.locator('#cv').evaluate((el: HTMLInputElement) => el.files?.[0]?.name)).toBe('Thandi Nkosi CV.pdf');
+
+  await expect(question()).toContainText('Do you have a valid driver');
+  await question().getByRole('button', { name: 'Yes' }).click();
+  await expect(question()).toHaveCount(0);
+  await expect(job.getByRole('radio', { name: 'Yes' })).toBeChecked();
+  // No model here: the optional salary question stays the person's.
+  await expect(row('Expected salary')).toContainText('Left for you');
+  await expect(row('Race')).toContainText('Left for you');
+  await expect(row('POPIA')).toContainText('Left for you');
+  await expect(job.locator('input[name="popia"]')).not.toBeChecked();
+  await expect(job.locator('#race')).toHaveValue('');
+  await shot('generic-done');
+  await backToJobs();
+});
+
+test('fills a Careers24 application: uploads the CV, and asks the ad’s question', async () => {
+  const job = await autofill('Clerk 7');
+  await expect(page.getByText('✓ Careers24 form found')).toBeVisible({ timeout: 10_000 });
+  await expect(job.locator('[data-control="cvs"] label')).toHaveText('Thandi Nkosi CV.pdf');
+  await expect(row('CV')).toContainText('Thandi Nkosi CV.pdf');
+  await expect(row('Cover note')).toContainText('Left for you');
+  await expect(question()).toContainText('Pastel Payroll');
+  await question().getByRole('button', { name: 'No' }).click();
+  await expect(question()).toHaveCount(0);
+  await expect(job.locator('#Answers_0_')).toHaveValue('No');
+
+  await shot('careers24-done');
+  await backToJobs();
+});
+
+test('fills a SuccessFactors application: picklists, radios without inputs, and the CV through its dialog', async () => {
+  const job = await autofill('Clerk 9');
+  await expect(page.getByText('✓ SuccessFactors form found')).toBeVisible({ timeout: 10_000 });
+  await expect(job.locator('input[name="firstName"]')).toHaveValue('Thandi');
+  await expect(job.locator('input[name="lastName"]')).toHaveValue('Nkosi');
+  await expect(job.locator('input[name="contactEmail"]')).toHaveValue('thandi@example.com');
+  await expect(job.locator('input[name="cellPhone"]')).toHaveValue('+27 82 555 0101');
+  await expect(job.locator('[id="12:_attachDownloadLabelLink"]')).toHaveText('Thandi Nkosi CV.pdf');
+  await expect(row('Resume')).toContainText('Thandi Nkosi CV.pdf');
+  await expect(row('Cover Letter')).toContainText('Left for you');
+  // The licence answer saved on the employer's own form.
+  const radio = (question: string, option: string) =>
+    job.locator('.RCMFormField', { hasText: question }).locator('[role="radio"]', { hasText: option });
+  await expect(radio('driver', 'Yes')).toHaveAttribute('aria-checked', 'true');
+
+  await expect(question()).toContainText('Country of Residence');
+  await question().getByRole('button', { name: 'South Africa' }).click();
+  await expect(question()).toContainText('Are you a South African citizen?');
+  await question().getByRole('button', { name: 'Yes' }).click();
+  await expect(question()).toHaveCount(0);
+  await expect(job.locator('input[aria-label="Country of Residence"]')).toHaveValue('South Africa');
+  await expect(radio('citizen', 'Yes')).toHaveAttribute('aria-checked', 'true');
+  await expect(row('Race')).toContainText('Left for you');
+  await expect(job.locator('input[aria-label="Race"]')).toHaveValue('');
+  await expect(row('I acknowledge')).toContainText('Left for you');
+  await expect(job.locator('input[name="disclaimerAcknowledge"]')).not.toBeChecked();
+  await shot('successfactors-done');
+  await backToJobs();
+});
+
+test('fills a PNet application: the phone without its code, the CV, and the screening question', async () => {
+  const job = await autofill('Clerk 8');
+  await expect(page.getByText('✓ PNet form found')).toBeVisible({ timeout: 10_000 });
+  await expect(job.locator('[data-testid="input-phoneNumber-main"]')).toHaveValue('825550101');
+  await expect(job.locator('[data-testid="fileName"]')).toHaveText('Thandi Nkosi CV.pdf');
+  await expect(row('CV')).toContainText('Thandi Nkosi CV.pdf');
+  await expect(row('Upload a cover letter')).toContainText('Left for you');
+  await expect(row('Let recruiters find my profile')).toContainText('Left for you');
+  await expect(question()).toContainText('Are you willing to work shifts?');
+  await question().getByRole('button', { name: 'Yes' }).click();
+  await expect(question()).toHaveCount(0);
+  await expect(job.getByRole('radio', { name: 'Yes' })).toBeChecked();
+  await expect(job.locator('input[name="candidateConsents.candidateSearchable"]')).not.toBeChecked();
+  await shot('pnet-done');
   await backToJobs();
 });
 

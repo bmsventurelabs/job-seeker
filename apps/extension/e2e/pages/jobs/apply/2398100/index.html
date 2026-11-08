@@ -1,0 +1,51 @@
+<!doctype html>
+<!--
+  Careers24's own apply page (www.careers24.com/jobs/apply/<id>), signed in, for the autofill smoke test. The CV choice,
+  upload and cover note follow the markup Careers24's apply.min.js acts on (read 2026-11-08); the question is an example
+  of the plain HTML the rest of the site uses.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Apply - Creditors Clerk | Careers24</title>
+  </head>
+  <body>
+    <form action="#" method="post">
+      <input type="hidden" name="__RequestVerificationToken" value="token" />
+      <h2>Your CV</h2>
+      <div data-control="apply-cv-container">
+        <div data-control="cvs"></div>
+        <input type="hidden" name="DefaultCVId" data-control="defaultcv-id" />
+        <label for="cv-file">Upload a new CV</label>
+        <input type="file" id="cv-file" name="file" accept=".pdf,.doc,.docx,.rtf" />
+        <div data-control="upload-message"></div>
+      </div>
+      <label for="CoverNote">Cover note</label>
+      <textarea id="CoverNote" name="CoverNote"></textarea>
+      <div class="form-group">
+        <label for="Answers_0_">Do you have at least 2 years' experience on Pastel Payroll? *</label>
+        <select id="Answers_0_" name="Answers[0]" required>
+          <option value="">Select</option>
+          <option value="Yes">Yes</option>
+          <option value="No">No</option>
+        </select>
+      </div>
+      <button type="submit" class="btn btn-primary">Apply</button>
+    </form>
+    <script>
+      // As Careers24's: the upload goes to the account at once, and the new CV is listed first and chosen.
+      const upload = document.getElementById('cv-file');
+      upload.addEventListener('change', () => {
+        const file = upload.files[0];
+        if (!file) return;
+        setTimeout(() => {
+          const row = document.createElement('div');
+          row.className = 'custom-control custom-radio';
+          row.innerHTML = `<input type="radio" class="custom-control-input" data-control="cv" name="groupOfDefaultRadios" id="cv_1" value="1" checked><label class="custom-control-label" for="cv_1"></label>`;
+          row.querySelector('label').textContent = file.name;
+          document.querySelector('[data-control="cvs"]').prepend(row);
+        }, 200);
+      });
+    </script>
+  </body>
+</html>

@@ -15,6 +15,17 @@ export type Control =
   | { type: 'group'; selector: string }
   /** One checkbox, answered Yes or No. */
   | { type: 'box'; selector: string }
+  /** Toggle buttons standing for options (Ashby's Yes / No), pressed by `aria-pressed`. */
+  | { type: 'buttons'; selector: string }
+  /** Radios drawn without inputs: elements with role=radio and aria-checked (SuccessFactors). */
+  | { type: 'aria-radio'; selector: string }
+  /**
+   * A text box whose button opens a listbox it names in aria-owns, one link per option (SuccessFactors' picklists). The
+   * first option is the placeholder.
+   */
+  | { type: 'picklist'; selector: string }
+  /** An attachment opened by a button, whose file input appears in a dialog (SuccessFactors' documents). */
+  | { type: 'attach-dialog'; selector: string }
   /** A button that opens a listbox of options (Workday's dropdowns). */
   | { type: 'listbox'; selector: string }
   /** A search box that picks items from a list as you type and press Enter (Workday's prompts). */
@@ -252,6 +263,59 @@ function attach(input: HTMLInputElement, name: string, base64: string): boolean 
   return input.files?.length === 1;
 }
 
+/** A picklist's open options, without the placeholder ("No Selection"), which comes first. */
+function picklistOptions(input: HTMLElement): HTMLElement[] {
+  const id = input.getAttribute('aria-owns') ?? input.getAttribute('aria-controls');
+  const list = id ? document.getElementById(id) : null;
+  return list ? [...list.querySelectorAll<HTMLElement>('li[role="option"]')].slice(1).filter((o) => text(o)) : [];
+}
+
+const picklistButton = (input: HTMLElement) =>
+  input.parentElement?.querySelector<HTMLElement>('.rcmpaginatedselectbutton, button') ?? input;
+
+async function openPicklist(input: HTMLElement): Promise<HTMLElement[]> {
+  press(picklistButton(input));
+  return (await waitFor(() => (picklistOptions(input).length ? picklistOptions(input) : null), 2_000)) ?? [];
+}
+
+/** Opens a picklist, reads its options and closes it again. */
+export async function readPicklist(input: HTMLElement): Promise<string[]> {
+  const options = (await openPicklist(input)).map((o) => text(o));
+  key(input, 'Escape');
+  return options;
+}
+
+async function pickPicklist(input: HTMLInputElement, value: string): Promise<boolean> {
+  const options = await openPicklist(input);
+  const chosen = matchOption(
+    options.map((o) => text(o)),
+    value,
+  );
+  const option = options.find((o) => text(o) === chosen);
+  if (!option) {
+    key(input, 'Escape');
+    return false;
+  }
+  press(option.querySelector<HTMLElement>('a') ?? option);
+  return !!(await waitFor(() => (input.value === chosen ? true : null), 1_500));
+}
+
+/** Opens an attachment's dialog and chooses the file in it; done once the page names the file. */
+async function attachInDialog(field: Element, name: string, base64: string): Promise<boolean> {
+  const opener = field.querySelector<HTMLElement>('[id$="_attachIcon"], .addAttachments');
+  if (!opener) return false;
+  press(opener);
+  const input = await waitFor(
+    () => document.querySelector<HTMLInputElement>('[role="dialog"] input[type="file"]'),
+    3_000,
+  );
+  if (!input || !attach(input, name, base64)) return false;
+  return !!(await waitFor(
+    () => (text(field.querySelector('[id$="_attachDownloadLabelLink"]')).includes(name) ? true : null),
+    15_000,
+  ));
+}
+
 /** Puts a value in a field. → whether it is there now. */
 export async function fill(control: Control, value: string, file?: { name: string; base64: string }): Promise<boolean> {
   switch (control.type) {
@@ -309,6 +373,36 @@ export async function fill(control: Control, value: string, file?: { name: strin
       if (!el || !yes) return false;
       if (el.checked !== (yes === 'Yes')) el.click();
       return el.checked === (yes === 'Yes');
+    }
+    case 'buttons': {
+      const buttons = [...document.querySelectorAll<HTMLElement>(control.selector)];
+      const chosen = matchOption(
+        buttons.map((b) => text(b)),
+        value,
+      );
+      const button = buttons.find((b) => text(b) === chosen);
+      if (!button) return false;
+      if (button.getAttribute('aria-pressed') !== 'true') press(button);
+      return !!(await waitFor(() => (button.getAttribute('aria-pressed') === 'true' ? true : null), 1_000));
+    }
+    case 'aria-radio': {
+      const radios = [...document.querySelectorAll<HTMLElement>(control.selector)];
+      const chosen = matchOption(
+        radios.map((r) => text(r)),
+        value,
+      );
+      const radio = radios.find((r) => text(r) === chosen);
+      if (!radio) return false;
+      if (radio.getAttribute('aria-checked') !== 'true') press(radio);
+      return !!(await waitFor(() => (radio.getAttribute('aria-checked') === 'true' ? true : null), 1_000));
+    }
+    case 'picklist': {
+      const el = document.querySelector<HTMLInputElement>(control.selector);
+      return el ? pickPicklist(el, value) : false;
+    }
+    case 'attach-dialog': {
+      const el = document.querySelector(control.selector);
+      return el && file ? attachInDialog(el, file.name, file.base64) : false;
     }
     case 'listbox': {
       const el = document.querySelector<HTMLElement>(control.selector);

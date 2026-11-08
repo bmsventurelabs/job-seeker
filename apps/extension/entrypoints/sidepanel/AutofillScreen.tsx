@@ -9,7 +9,16 @@ import { type AutofillView, type FormView, progress, type RowStatus } from '@/li
 import type { PageChanged } from '@/lib/page';
 import { BackIcon, Notice, SearchIcon } from './parts';
 
-const BUILDERS: Record<FormBuilder, string> = { greenhouse: 'Greenhouse', lever: 'Lever', workday: 'Workday' };
+const BUILDERS: Record<FormBuilder, string> = {
+  greenhouse: 'Greenhouse',
+  lever: 'Lever',
+  workday: 'Workday',
+  ashby: 'Ashby',
+  successfactors: 'SuccessFactors',
+  pnet: 'PNet',
+  careers24: 'Careers24',
+  generic: 'Application',
+};
 const STATUS: Record<RowStatus, string> = {
   filled: 'Filled',
   ai: 'AI draft · review',
@@ -45,25 +54,31 @@ export function AutofillScreen({ profileId, job, tabId, onBack, onSignedOut }: A
   const scanning = useRef(false);
   const again = useRef(false);
 
-  /** The page's form, read and filled; null when a scan already running will read it. */
-  const read = useCallback(async () => {
-    if (scanning.current) {
-      again.current = true;
-      return null;
-    }
-    scanning.current = true;
-    let reply;
-    do {
-      again.current = false;
-      reply = await ask('autofill.start', { profileId, jobId: job.id, tabId });
-    } while (again.current);
-    scanning.current = false;
-    return reply;
-  }, [profileId, job.id, tabId]);
+  /**
+   * The page's form, read and filled; null when a scan is already running. `queue`: the page has changed since that
+   * scan began, so it runs again once it ends.
+   */
+  const read = useCallback(
+    async (queue: boolean) => {
+      if (scanning.current) {
+        if (queue) again.current = true;
+        return null;
+      }
+      scanning.current = true;
+      let reply;
+      do {
+        again.current = false;
+        reply = await ask('autofill.start', { profileId, jobId: job.id, tabId });
+      } while (again.current);
+      scanning.current = false;
+      return reply;
+    },
+    [profileId, job.id, tabId],
+  );
 
   const scan = useCallback(
-    () =>
-      read().then((reply) => {
+    (queue = false) =>
+      read(queue).then((reply) => {
         if (!reply) return;
         setBusy(false);
         if (reply.ok) {
@@ -85,7 +100,7 @@ export function AutofillScreen({ profileId, job, tabId, onBack, onSignedOut }: A
       if (message?.type !== 'jobseeker.page-changed' || sender.tab?.id !== tabId) return false;
       setBusy(true);
       setView(undefined);
-      void scan();
+      void scan(true);
       return false;
     };
     browser.runtime.onMessage.addListener(listener);
@@ -140,7 +155,7 @@ export function AutofillScreen({ profileId, job, tabId, onBack, onSignedOut }: A
       </main>
       <div className="detail-foot">
         <p className="small muted center">
-          {view?.status === 'form' && view.builder === 'workday'
+          {view?.status === 'form' && (view.builder === 'workday' || view.builder === 'pnet')
             ? 'Review each page, then continue on the page. Job Seeker fills the next one.'
             : 'Review, then submit on the page.'}
         </p>

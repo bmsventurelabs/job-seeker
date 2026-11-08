@@ -1,0 +1,209 @@
+<!doctype html>
+<!--
+  A SAP SuccessFactors application (career<n>.successfactors.com, signed in to the employer's candidate account), for
+  the autofill smoke test. The markup follows the classic application as atsfill and ezapply document it from live
+  postings (October–November 2026): form#careerform, .RCMFormField fields with their labels, text boxes named
+  firstName / contactEmail / cellPhone with ids renumbered on each draw, picklists opened by a button, questions' radios
+  as role=radio spans, and documents attached through a dialog. The script stands in for SuccessFactors' own.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Application - Group Accountant - Highveld Steel</title>
+    <style>
+      [role='radio'] {
+        cursor: pointer;
+        margin-right: 12px;
+      }
+      [role='dialog'] {
+        border: 1px solid #999;
+        padding: 8px;
+      }
+    </style>
+  </head>
+  <body class="careerSite careerUserLoggedIn">
+    <form id="careerform" action="#" method="post">
+      <input type="hidden" id="career_company" name="career_company" value="highveldP" />
+      <input type="hidden" id="career_job_req_id" name="career_job_req_id" value="4211" />
+      <div id="rcmJobApplicationCtr">
+        <div class="rcmFormSection">
+          <h3>My Documents</h3>
+          <div class="RCMFormField attachmentField">
+            <label class="rcmFormFieldLabel">Resume <span class="requiredField">*</span></label>
+            <div class="attachWrapper">
+              <a href="#" class="addAttachments" id="12:_attachIcon">Upload</a>
+              <span id="12:_attachDownloadLabelLink"></span>
+            </div>
+          </div>
+          <div class="RCMFormField attachmentField">
+            <label class="rcmFormFieldLabel">Cover Letter</label>
+            <div class="attachWrapper">
+              <a href="#" class="addAttachments" id="13:_attachIcon">Upload</a>
+              <span id="13:_attachDownloadLabelLink"></span>
+            </div>
+          </div>
+        </div>
+        <div class="rcmFormSection">
+          <h3>Profile Information</h3>
+          <div class="RCMFormField">
+            <label class="rcmFormFieldLabel" for="60:_txtFld">First Name <span class="requiredField">*</span></label>
+            <input
+              id="60:_txtFld"
+              name="firstName"
+              data-testid="sfTextField"
+              class="fd-input"
+              type="text"
+              aria-required="true"
+            />
+          </div>
+          <div class="RCMFormField">
+            <label class="rcmFormFieldLabel" for="61:_txtFld">Last Name <span class="requiredField">*</span></label>
+            <input
+              id="61:_txtFld"
+              name="lastName"
+              data-testid="sfTextField"
+              class="fd-input"
+              type="text"
+              aria-required="true"
+            />
+          </div>
+          <div class="RCMFormField">
+            <label class="rcmFormFieldLabel" for="62:_txtFld">Email <span class="requiredField">*</span></label>
+            <input
+              id="62:_txtFld"
+              name="contactEmail"
+              data-testid="sfTextField"
+              class="fd-input"
+              type="text"
+              aria-required="true"
+            />
+          </div>
+          <div class="RCMFormField">
+            <label class="rcmFormFieldLabel" for="63:_txtFld">Cell Phone</label>
+            <input id="63:_txtFld" name="cellPhone" data-testid="sfTextField" class="fd-input" type="text" />
+          </div>
+          <div class="RCMFormField">
+            <label class="rcmFormFieldLabel">Country of Residence <span class="requiredField">*</span></label>
+            <span>
+              <input
+                class="rcmpaginatedselectinput"
+                role="combobox"
+                aria-owns="40:_listSelect"
+                aria-label="Country of Residence"
+                aria-required="true"
+                value=""
+              />
+              <button
+                type="button"
+                class="rcmpaginatedselectbutton"
+                data-options='["Botswana","Namibia","South Africa"]'
+              >
+                ▾
+              </button>
+            </span>
+          </div>
+          <div class="RCMFormField">
+            <label class="rcmFormFieldLabel">Race</label>
+            <span>
+              <input
+                class="rcmpaginatedselectinput"
+                role="combobox"
+                aria-owns="41:_listSelect"
+                aria-label="Race"
+                value=""
+              />
+              <button
+                type="button"
+                class="rcmpaginatedselectbutton"
+                data-options='["African","Coloured","Indian","White"]'
+              >
+                ▾
+              </button>
+            </span>
+          </div>
+        </div>
+        <div class="rcmFormSection">
+          <h3>Job-Specific Information</h3>
+          <div class="RCMFormField">
+            <label class="rcmFormQuestionLabel"
+              >Do you have a valid driver's licence? <span class="requiredField">*</span></label
+            >
+            <div class="radioGroup" role="radiogroup">
+              <span role="radio" aria-checked="false"><span class="radioLabel">Yes</span></span>
+              <span role="radio" aria-checked="false"><span class="radioLabel">No</span></span>
+            </div>
+          </div>
+          <div class="RCMFormField">
+            <label class="rcmFormQuestionLabel"
+              >Are you a South African citizen? <span class="requiredField">*</span></label
+            >
+            <div class="radioGroup" role="radiogroup">
+              <span role="radio" aria-checked="false"><span class="radioLabel">Yes</span></span>
+              <span role="radio" aria-checked="false"><span class="radioLabel">No</span></span>
+            </div>
+          </div>
+          <div class="RCMFormField">
+            <label class="rcmFormFieldLabel"
+              >I acknowledge that the information I have given is true <span class="requiredField">*</span></label
+            >
+            <input type="checkbox" name="disclaimerAcknowledge" />
+          </div>
+        </div>
+        <span role="button" id="99:_submitBtn">Apply</span>
+      </div>
+    </form>
+    <script>
+      // Picklists: the button opens the list the input owns, "No Selection" first.
+      for (const button of document.querySelectorAll('.rcmpaginatedselectbutton')) {
+        const input = button.parentElement.querySelector('input');
+        button.addEventListener('click', () => {
+          document.getElementById(input.getAttribute('aria-owns'))?.remove();
+          const list = document.createElement('ul');
+          list.id = input.getAttribute('aria-owns');
+          list.setAttribute('role', 'listbox');
+          for (const o of ['No Selection', ...JSON.parse(button.dataset.options)]) {
+            const li = document.createElement('li');
+            li.setAttribute('role', 'option');
+            li.innerHTML = `<a href="#" title="${o}">${o}</a>`;
+            li.querySelector('a').addEventListener('click', (e) => {
+              e.preventDefault();
+              input.value = o === 'No Selection' ? '' : o;
+              list.remove();
+            });
+            list.append(li);
+          }
+          setTimeout(() => button.parentElement.append(list), 150);
+        });
+        input.addEventListener(
+          'keydown',
+          (e) => e.key === 'Escape' && document.getElementById(input.getAttribute('aria-owns'))?.remove(),
+        );
+      }
+      for (const radio of document.querySelectorAll('[role="radio"]')) {
+        radio.addEventListener('click', () => {
+          for (const other of radio.parentElement.querySelectorAll('[role="radio"]'))
+            other.setAttribute('aria-checked', 'false');
+          radio.setAttribute('aria-checked', 'true');
+        });
+      }
+      // Documents: the link opens a dialog with the file input; the file's name shows once uploaded.
+      for (const opener of document.querySelectorAll('.addAttachments')) {
+        opener.addEventListener('click', (e) => {
+          e.preventDefault();
+          const dialog = document.createElement('div');
+          dialog.setAttribute('role', 'dialog');
+          dialog.innerHTML = '<p>Upload a document</p><input type="file" class="fileUpload" />';
+          dialog.querySelector('input').addEventListener('change', (event) => {
+            const file = event.target.files[0];
+            setTimeout(() => {
+              opener.parentElement.querySelector('[id$="_attachDownloadLabelLink"]').textContent = file.name;
+              opener.className = 'removeAttachments';
+              dialog.remove();
+            }, 300);
+          });
+          document.body.append(dialog);
+        });
+      }
+    </script>
+  </body>
+</html>

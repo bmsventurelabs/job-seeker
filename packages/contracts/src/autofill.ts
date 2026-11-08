@@ -4,8 +4,17 @@ import { JobId } from './listings';
 // Autofill: the content script reads the form, the adapter fills what the profile knows, and the fields it can't go to
 // the api's autofill workflow. Everything read from a page is written by whoever runs the page, so it is limited here.
 
-/** The form builders with a hand-written adapter. More arrive through Phase 3. */
-export const FORM_BUILDERS = ['greenhouse', 'lever', 'workday'] as const;
+/** The form builders with a hand-written adapter, and `generic`: any other form, read by the AI fallback. */
+export const FORM_BUILDERS = [
+  'greenhouse',
+  'lever',
+  'workday',
+  'ashby',
+  'successfactors',
+  'pnet',
+  'careers24',
+  'generic',
+] as const;
 export const FormBuilder = z.enum(FORM_BUILDERS);
 export type FormBuilder = z.infer<typeof FormBuilder>;
 

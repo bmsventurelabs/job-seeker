@@ -1,0 +1,51 @@
+<!doctype html>
+<!-- An employer's own careers form, built by hand: no form builder Job Seeker knows, for the AI fallback's smoke test. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Apply - Payroll Administrator - Karoo Mills</title>
+  </head>
+  <body>
+    <h1>Payroll Administrator</h1>
+    <form action="#" method="post">
+      <p><label for="fname">First name *</label> <input id="fname" name="fname" required /></p>
+      <p><label for="sname">Surname *</label> <input id="sname" name="sname" required /></p>
+      <p>
+        <label>Email address <input type="email" name="email_address" required /></label>
+      </p>
+      <p><label for="cell">Mobile number</label> <input id="cell" name="cell" type="tel" /></p>
+      <p><label for="cv">Upload your CV *</label> <input id="cv" name="cv" type="file" required /></p>
+      <fieldset>
+        <legend>Do you have a valid driver's licence? *</legend>
+        <label><input type="radio" name="licence" value="yes" required /> Yes</label>
+        <label><input type="radio" name="licence" value="no" /> No</label>
+      </fieldset>
+      <p>
+        <label for="salary">Expected salary</label>
+        <select id="salary" name="salary">
+          <option value="">Please choose</option>
+          <option>Under R20 000</option>
+          <option>R20 000 – R35 000</option>
+          <option>Over R35 000</option>
+        </select>
+      </p>
+      <p>
+        <label for="race">Race (for employment equity)</label>
+        <select id="race" name="race">
+          <option value="">Please choose</option>
+          <option>African</option>
+          <option>Coloured</option>
+          <option>Indian</option>
+          <option>White</option>
+        </select>
+      </p>
+      <p>
+        <label
+          ><input type="checkbox" name="popia" required /> I agree to Karoo Mills processing my personal information
+          (POPIA) *</label
+        >
+      </p>
+      <button type="submit">Send application</button>
+    </form>
+  </body>
+</html>
