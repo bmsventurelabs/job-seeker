@@ -151,5 +151,8 @@ export type CvUploadResponse = z.infer<typeof CvUploadResponse>;
 export const CvUploadedRequest = z.object({ fileName: CvFileName });
 export type CvUploadedRequest = z.infer<typeof CvUploadedRequest>;
 
+/** The file name a pasted CV is stored under: there is no file to attach to a form. */
+export const PASTED_CV_FILE_NAME = 'pasted.txt';
+
 export const CvTextRequest = z.object({ text: z.string().trim().min(1).max(MAX_CV_TEXT_CHARS) });
 export type CvTextRequest = z.infer<typeof CvTextRequest>;

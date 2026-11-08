@@ -2,6 +2,9 @@ import { and, eq, lt, sql } from 'drizzle-orm';
 import type { Db } from './client';
 import { usage } from './schema';
 
+/** The most AI calls one user can make in a day: CV parsing, ranking and autofill together. */
+export const DAILY_AI_CALLS = 100;
+
 // South African time: the launch audience's "today".
 const TODAY = sql`(now() at time zone 'Africa/Johannesburg')::date`;
 

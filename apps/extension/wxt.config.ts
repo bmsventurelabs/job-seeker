@@ -20,6 +20,8 @@ export default defineConfig({
       description: 'Find jobs in South Africa and fill in applications. You always press Submit.',
       permissions: ['sidePanel', 'identity', 'storage', 'activeTab', 'scripting'],
       host_permissions: [`${new URL(apiUrl).origin}/*`],
+      // Autofill asks for one site at a time, when the person presses it on a job: nothing is asked at install.
+      optional_host_permissions: ['https://*/*', 'http://*/*'],
       action: { default_title: 'Job Seeker' },
       ...(mode === 'development' ? { key: DEV_KEY } : {}),
     };

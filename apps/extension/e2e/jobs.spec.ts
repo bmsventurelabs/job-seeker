@@ -79,9 +79,8 @@ test('opens a job with its score, reasons, missing keywords and links, and comes
   await expect(detail.getByText('Asks for consolidations')).toBeVisible();
   await expect(detail.getByText('Power BI')).toBeVisible();
   await expect(detail.getByText('Prepare the group’s monthly management accounts.')).toBeVisible();
-  const apply = page.getByRole('link', { name: 'Open job page' });
-  await expect(apply).toHaveAttribute('href', /^https:\/\/jobs\.example\.com\/2\/apply$/);
-  await expect(apply).toHaveAttribute('target', '_blank');
+  // What it opens is autofill.spec.ts's.
+  await expect(page.getByRole('button', { name: 'Open job page & autofill' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Read full description' })).toHaveAttribute(
     'href',
     /^https:\/\/jobs\.example\.com\/2$/,

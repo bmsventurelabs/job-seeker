@@ -21,6 +21,7 @@
   "devDependencies": {
     "@job-seeker/config": "workspace:*",
     "@job-seeker/contracts": "workspace:*",
+    "@job-seeker/core": "workspace:*",
     "@playwright/test": "1.64.0",
     "@types/node": "catalog:",
     "@types/react": "19.2.14",

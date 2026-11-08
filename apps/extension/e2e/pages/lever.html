@@ -1,0 +1,228 @@
+<!doctype html>
+<!--
+  A saved-down Lever apply page (jobs.lever.co/<company>/<id>/apply), for the autofill smoke test. The markup follows
+  the live page as fetched on 2026-11-08: one .application-question per field with Lever's own names, the resume
+  upload first, a custom question card, and the demographic survey in its own section. The script at the end stands
+  in for Lever's location suggestions.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Lumen Health - Senior Finance Business Partner</title>
+  </head>
+  <body>
+    <form id="application-form" enctype="multipart/form-data" method="POST" action="#">
+      <div class="section page-centered application-form">
+        <h4>Submit your application</h4>
+        <ul>
+          <li class="application-question resume">
+            <label>
+              <div class="application-label">Resume/CV <span class="required">✱</span></div>
+              <div class="application-field">
+                <a href="#" class="postings-btn"
+                  ><span class="filename"></span>ATTACH RESUME/CV
+                  <input
+                    class="application-file-input"
+                    id="resume-upload-input"
+                    name="resume"
+                    type="file"
+                    style="opacity: 0"
+                  />
+                </a>
+              </div>
+            </label>
+          </li>
+          <li class="application-question">
+            <label>
+              <div class="application-label">Full name<span class="required">✱</span></div>
+              <div class="application-field"><input type="text" name="name" required /></div>
+            </label>
+          </li>
+          <li class="application-question">
+            <label>
+              <div class="application-label">Email<span class="required">✱</span></div>
+              <div class="application-field"><input type="email" name="email" required /></div>
+            </label>
+          </li>
+          <li class="application-question">
+            <label>
+              <div class="application-label">Phone <span class="required">✱</span></div>
+              <div class="application-field"><input type="text" name="phone" required /></div>
+            </label>
+          </li>
+          <li class="application-question">
+            <label>
+              <div class="application-label">Current location <span class="required">✱</span></div>
+              <div class="application-field">
+                <input
+                  class="location-input"
+                  id="location-input"
+                  type="text"
+                  maxlength="100"
+                  name="location"
+                  required
+                />
+                <input id="selected-location" type="hidden" name="selectedLocation" />
+                <div class="dropdown-container"><div class="dropdown-results"></div></div>
+              </div>
+            </label>
+          </li>
+          <li class="application-question">
+            <label>
+              <div class="application-label">Current company <span class="required">✱</span></div>
+              <div class="application-field"><input type="text" name="org" required /></div>
+            </label>
+          </li>
+        </ul>
+      </div>
+      <div class="section page-centered application-form">
+        <h4>Links</h4>
+        <ul>
+          <li class="application-question">
+            <label>
+              <div class="application-label">LinkedIn URL</div>
+              <div class="application-field"><input type="text" name="urls[LinkedIn]" /></div>
+            </label>
+          </li>
+          <li class="application-question">
+            <label>
+              <div class="application-label">GitHub URL</div>
+              <div class="application-field"><input type="text" name="urls[GitHub]" /></div>
+            </label>
+          </li>
+        </ul>
+      </div>
+      <div class="section page-centered application-form" data-qa="additional-cards">
+        <h4>Questions</h4>
+        <ul>
+          <li class="application-question custom-question">
+            <div>
+              <div class="application-label full-width multiple-choice">
+                <div class="text">
+                  Will you now or in the future require visa sponsorship?<span class="required">✱</span>
+                </div>
+              </div>
+              <div class="application-field full-width required-field">
+                <ul>
+                  <li>
+                    <label
+                      ><input type="radio" name="cards[abc][field0]" value="Yes" /><span
+                        class="application-answer-alternative"
+                        >Yes</span
+                      ></label
+                    >
+                  </li>
+                  <li>
+                    <label
+                      ><input type="radio" name="cards[abc][field0]" value="No" /><span
+                        class="application-answer-alternative"
+                        >No</span
+                      ></label
+                    >
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </li>
+          <li class="application-question custom-question">
+            <div>
+              <div class="application-label full-width multiple-select">
+                <div class="text">
+                  Have you ever been previously employed by Lumen Health?<span class="required">✱</span>
+                </div>
+              </div>
+              <div class="application-field full-width required-field">
+                <ul data-qa="checkboxes">
+                  <li>
+                    <label
+                      ><input type="checkbox" name="cards[abc][field1]" value="No" /><span
+                        class="application-answer-alternative"
+                        >No</span
+                      ></label
+                    >
+                  </li>
+                  <li>
+                    <label
+                      ><input type="checkbox" name="cards[abc][field1]" value="Yes - Intern" /><span
+                        class="application-answer-alternative"
+                        >Yes - Intern</span
+                      ></label
+                    >
+                  </li>
+                  <li>
+                    <label
+                      ><input type="checkbox" name="cards[abc][field1]" value="Yes - Full Time Employment" /><span
+                        class="application-answer-alternative"
+                        >Yes - Full Time Employment</span
+                      ></label
+                    >
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </li>
+          <li class="application-question">
+            <label>
+              <div class="application-label">Additional information</div>
+              <div class="application-field">
+                <textarea
+                  name="comments"
+                  placeholder="Add a cover letter or anything else you want to share."
+                ></textarea>
+              </div>
+            </label>
+          </li>
+        </ul>
+      </div>
+      <div class="section page-centered application-form">
+        <hr />
+        <h4>Demographic Survey</h4>
+        <div class="application-question">
+          <label>
+            <div class="application-label">What is your location?</div>
+            <div class="application-field">
+              <select class="candidate-location">
+                <option value="">Select...</option>
+                <option>Kenya</option>
+                <option>South Africa</option>
+              </select>
+            </div>
+          </label>
+        </div>
+        <div class="application-question">
+          <label>
+            <div class="application-label">Which best describes you?</div>
+            <div class="application-field">
+              <select name="eeo[gender]">
+                <option value="">Select...</option>
+                <option>Woman</option>
+                <option>Man</option>
+              </select>
+            </div>
+          </label>
+        </div>
+      </div>
+      <button type="submit" class="template-btn-submit">Submit application</button>
+    </form>
+    <script>
+      // Lever suggests places from a search as you type.
+      const PLACES = ['Durban, KwaZulu-Natal, South Africa', 'Cape Town, Western Cape, South Africa'];
+      const input = document.getElementById('location-input');
+      const results = document.querySelector('.dropdown-results');
+      input.addEventListener('input', () => {
+        results.replaceChildren();
+        const typed = input.value.toLowerCase();
+        for (const place of PLACES.filter((p) => typed && p.toLowerCase().startsWith(typed.slice(0, 3)))) {
+          const item = document.createElement('div');
+          item.textContent = place;
+          item.addEventListener('click', () => {
+            input.value = place;
+            document.getElementById('selected-location').value = place;
+            results.replaceChildren();
+          });
+          results.append(item);
+        }
+      });
+    </script>
+  </body>
+</html>

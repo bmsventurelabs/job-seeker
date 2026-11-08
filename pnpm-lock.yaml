@@ -114,6 +114,9 @@ importers:
       '@job-seeker/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@job-seeker/llm':
+        specifier: workspace:*
+        version: link:../../packages/llm
       '@job-seeker/observability':
         specifier: workspace:*
         version: link:../../packages/observability
@@ -160,6 +163,9 @@ importers:
       '@job-seeker/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@job-seeker/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@playwright/test':
         specifier: 1.64.0
         version: 1.64.0

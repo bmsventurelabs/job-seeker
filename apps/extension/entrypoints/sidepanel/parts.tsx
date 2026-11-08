@@ -80,12 +80,14 @@ export const AlertIcon = () => (
   </Icon>
 );
 
-const JobsIcon = () => (
-  <Icon size={20}>
+export const SearchIcon = ({ size = 22 }: { size?: number }) => (
+  <Icon size={size}>
     <circle cx="11" cy="11" r="7" />
     <path d="m20 20-3.5-3.5" />
   </Icon>
 );
+
+const JobsIcon = () => <SearchIcon size={20} />;
 
 const ProfilesIcon = () => (
   <Icon size={20}>

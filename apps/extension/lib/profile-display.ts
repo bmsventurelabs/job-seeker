@@ -4,12 +4,12 @@ import {
   type CoreField,
   checkCvFileName,
   MAX_CV_BYTES,
+  PASTED_CV_FILE_NAME,
   type Profile,
   type ProfileData,
 } from '@job-seeker/contracts';
 
-/** The file name the api gives pasted text. */
-const PASTED = 'pasted.txt';
+const PASTED = PASTED_CV_FILE_NAME;
 
 /** True while the worker has the CV (the api times a stuck parse out after an hour; the list just says so). */
 export const isReading = (profile: Pick<Profile, 'parseStatus'>) =>

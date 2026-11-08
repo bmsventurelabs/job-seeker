@@ -1,7 +1,7 @@
 // The cv-parser agent and the parse-cv workflow: extract text → cv-parser → flag missing fields → embed the profile.
 import { CORE_FIELDS, CoreField, ParsedCv } from '@job-seeker/contracts';
 import { missingFields } from '@job-seeker/core';
-import { type Db, schema, takeAiCall } from '@job-seeker/db';
+import { DAILY_AI_CALLS, type Db, schema, takeAiCall } from '@job-seeker/db';
 import { CV_PARSER_INSTRUCTIONS, cvParserPrompt } from '@job-seeker/llm';
 import type { Storage } from '@job-seeker/storage';
 import { Agent } from '@mastra/core/agent';
@@ -11,8 +11,8 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { CvError, extractText } from '../cv/extract';
 
-/** The most AI calls one user can make in a day. */
-export const DAILY_AI_CALLS = 100;
+export { DAILY_AI_CALLS };
+
 /** Room for a long CV as JSON. */
 const MAX_OUTPUT_TOKENS = 8_000;
 

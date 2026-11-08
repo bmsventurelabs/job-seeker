@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto';
 import { JobTier, type ProfileData } from '@job-seeker/contracts';
 import { adjustScore, clampScore, jobFits, jobText, MAX_JOB_AGE_DAYS, scoringProfile, tierFor } from '@job-seeker/core';
-import { type Db, schema, takeAiCall } from '@job-seeker/db';
+import { DAILY_AI_CALLS, type Db, schema, takeAiCall } from '@job-seeker/db';
 import { JOB_SCORER_INSTRUCTIONS, scorerJobPrompt, scorerProfilePrompt } from '@job-seeker/llm';
 import { Agent } from '@mastra/core/agent';
 import type { MastraModelConfig } from '@mastra/core/llm';
@@ -11,7 +11,6 @@ import { createStep, createWorkflow } from '@mastra/core/workflows';
 import { and, eq, gt, inArray, isNotNull, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { eachLimited } from '../jobs/sources';
-import { DAILY_AI_CALLS } from './parse-cv';
 
 const { jobs, jobFeedback, jobScores, profiles } = schema;
 

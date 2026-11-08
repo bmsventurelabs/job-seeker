@@ -1,7 +1,10 @@
 // Sign-in and every api call. Runs only in the service worker, which can be stopped at any moment, so the session
 // lives in storage and nothing here relies on staying in memory.
 import {
+  AutofillStep,
+  CvFileResponse,
   CvUploadResponse,
+  type FormField,
   type ErrorResponse,
   JobDetail,
   JobList,
@@ -230,6 +233,18 @@ export function createSession({ apiUrl, extensionId, storage, launchWebAuthFlow,
     },
 
     getJob: (job: JobRef): Promise<JobDetail> => read(jobPath(job), JobDetail),
+
+    cvFile: (ref: ProfileRef): Promise<CvFileResponse> => read(`${profilePath(ref)}/cv/file`, CvFileResponse),
+
+    startAutofill: async ({
+      profileId,
+      jobId,
+      fields,
+    }: ProfileRef & { jobId: string | null; fields: FormField[] }): Promise<AutofillStep> =>
+      (await send('POST', `${profilePath({ profileId })}/autofill`, { jobId, fields }, AutofillStep))!,
+
+    answerAutofill: async ({ runId, answer, save }: { runId: string; answer: string; save: boolean }) =>
+      (await send('POST', `/autofill/${encodeURIComponent(runId)}/answer`, { answer, save }, AutofillStep))!,
 
     async setJobFeedback({ action, ...job }: Inputs['jobs.setFeedback']): Promise<void> {
       const res = await authed(

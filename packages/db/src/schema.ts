@@ -187,6 +187,26 @@ export const jobFeedback = pgTable(
   (t) => [primaryKey({ columns: [t.profileId, t.jobId] }), index('job_feedback_job_id_idx').on(t.jobId)],
 );
 
+/** Answers the person gave a form, reused on every form that asks the same question. */
+export const savedAnswers = pgTable(
+  'saved_answers',
+  {
+    id: id(),
+    profileId: uuid('profile_id')
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    /** As the form asked it, without its required mark. Found again by @job-seeker/core's questionKey. */
+    question: text('question').notNull(),
+    answer: text('answer').notNull(),
+    createdAt: createdAt(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [uniqueIndex('saved_answers_profile_question_idx').on(t.profileId, t.question)],
+);
+
 /** A user's counts per day (South African time), which enforce the daily caps. */
 export const usage = pgTable(
   'usage',

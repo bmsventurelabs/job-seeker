@@ -100,13 +100,55 @@ const FILLER: SeedJob[] = Array.from({ length: 50 }, (_, i) => ({
   ageDays: 3,
 }));
 
-export async function seedJobs(db: Db): Promise<void> {
+/** The seeded person, with what autofill fills from: name, contacts, a current job and a CV file. */
+export const SEEDED_PROFILE: ProfileData = {
+  ...EMPTY_PROFILE_DATA,
+  basics: {
+    ...EMPTY_PROFILE_DATA.basics,
+    fullName: 'Thandi Nkosi',
+    email: 'thandi@example.com',
+    phone: '+27 82 555 0101',
+    location: 'Durban',
+    linkedinUrl: 'https://www.linkedin.com/in/thandi-nkosi',
+  },
+  roles: ['Financial Accountant'],
+  skills: ['IFRS', 'Month-end close'],
+  experience: [
+    {
+      title: 'Financial Accountant',
+      company: 'Bluegum Retail',
+      location: 'Durban',
+      startDate: '2020-02',
+      endDate: null,
+      description: 'Ran the month-end close for four shops.',
+    },
+  ],
+};
+export const SEEDED_CV_NAME = 'Thandi Nkosi CV.pdf';
+
+/**
+ * The person, their ranked jobs, and their CV in the bucket. The first three jobs apply on the saved-down forms the
+ * test server serves from `pagesUrl` (apps/extension/e2e/pages): Greenhouse, Lever, and a page with no form.
+ */
+export async function seedJobs(db: Db, storage: Storage, pagesUrl: string): Promise<void> {
   const [user] = await db.insert(users).values({ email: 'e2e@example.com', name: 'E2E' }).returning();
   await db.insert(oauthAccounts).values({ provider: 'google', providerUserId: 'e2e', userId: user!.id });
   const [profile] = await db
     .insert(profiles)
-    .values({ userId: user!.id, name: 'Accountant', isActive: true, data: EMPTY_PROFILE_DATA, missing: [] })
+    .values({
+      userId: user!.id,
+      name: 'Accountant',
+      isActive: true,
+      data: SEEDED_PROFILE,
+      missing: missingFields(SEEDED_PROFILE),
+      cvFileName: SEEDED_CV_NAME,
+      parseStatus: 'ready',
+    })
     .returning();
+  const cvKey = `cv/${user!.id}/${profile!.id}/cv`;
+  await storage.put(cvKey, '%PDF-1.4 Thandi Nkosi, Financial Accountant', { contentType: 'application/octet-stream' });
+  await db.update(profiles).set({ cvFilePath: cvKey }).where(eq(profiles.id, profile!.id));
+  const forms = [`${pagesUrl}/greenhouse.html`, `${pagesUrl}/lever.html`, `${pagesUrl}/no-form.html`];
 
   const now = Date.now();
   for (const [i, job] of [...NAMED, ...FILLER].entries()) {
@@ -116,7 +158,7 @@ export async function seedJobs(db: Db): Promise<void> {
         source: job.source,
         externalId: `e2e-${i}`,
         url: `https://jobs.example.com/${i}`,
-        applyUrl: `https://jobs.example.com/${i}/apply`,
+        applyUrl: forms[i] ?? `https://jobs.example.com/${i}/apply`,
         title: job.title,
         company: job.company,
         location: job.location,

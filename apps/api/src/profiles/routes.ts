@@ -4,11 +4,13 @@ import {
   CvTextRequest,
   CvUploadedRequest,
   CvUploadRequest,
+  type CvFileResponse,
   type CvUploadResponse,
   EMPTY_PROFILE_DATA,
   type JobData,
   type JobName,
   MAX_CV_BYTES,
+  PASTED_CV_FILE_NAME,
   type Profile,
   ProfileId,
   type ProfileList,
@@ -65,6 +67,8 @@ const UPLOAD_TYPE = 'application/octet-stream';
 const cvKey = (userId: string, profileId: string) => `cv/${userId}/${profileId}/cv`;
 /** Longer than any parse can run with its retries; past this the worker is taken to have died on it. */
 const STUCK_AFTER_MS = 60 * 60 * 1000;
+/** Long enough to read it once, straight after asking. */
+const CV_FILE_LINK_SECONDS = 120;
 
 export interface ProfileDeps {
   db: Db;
@@ -252,6 +256,20 @@ export function profileRoutes({ db, storage, sendJob, now = () => new Date() }: 
     res.status(202).json(toProfile(await startParse(row, key, fileName)));
   });
 
+  // The CV file, for autofill to attach to a form: a short-lived link the extension reads straight from the bucket.
+  router.get('/profiles/:id/cv/file', async (req, res) => {
+    if (!storage) throw noBucket();
+    const row = await ownProfile(req);
+    if (!row.cvFilePath || !row.cvFileName || row.cvFileName === PASTED_CV_FILE_NAME) {
+      throw new HttpError(404, 'not_found', 'This profile has no CV file');
+    }
+    const body: CvFileResponse = {
+      url: await storage.presignGet(row.cvFilePath, { expiresIn: CV_FILE_LINK_SECONDS }),
+      fileName: row.cvFileName,
+    };
+    res.json(body);
+  });
+
   // Pasted text takes the file's path from here on: the worker reads it from the bucket, the job carries only the id.
   router.post('/profiles/:id/cv/text', async (req, res) => {
     if (!storage) throw noBucket();
@@ -260,7 +278,7 @@ export function profileRoutes({ db, storage, sendJob, now = () => new Date() }: 
     notWhileParsing(row);
     const key = cvKey(row.userId, row.id);
     await storage.put(key, text, { contentType: UPLOAD_TYPE });
-    res.status(202).json(toProfile(await startParse(row, key, 'pasted.txt')));
+    res.status(202).json(toProfile(await startParse(row, key, PASTED_CV_FILE_NAME)));
   });
 
   return router;

@@ -1,9 +1,11 @@
-// The api's Mastra. Agents arrive with the phases that use them; ping proves the path from a signed-in extension,
-// through Mastra's Express integration, to Mastra's storage in Postgres, with no model call and no cost.
+// The api's Mastra: the autofill workflow, which pauses for the person's answers, and ping, which proves the path from
+// a signed-in extension through Mastra's Express integration to Mastra's storage in Postgres, at no cost.
 import { Mastra } from '@mastra/core/mastra';
 import { createStep, createWorkflow } from '@mastra/core/workflows';
+import type { MastraModelConfig } from '@mastra/core/llm';
 import { PostgresStore } from '@mastra/pg';
 import { z } from 'zod';
+import { type AutofillDeps, autofillRuns, createAutofillWorkflow, createFormFiller } from './autofill';
 
 /** Where routes.ts puts the signed-in user's id. */
 export const USER_ID = 'userId';
@@ -21,11 +23,25 @@ const ping = createWorkflow({ id: 'ping', inputSchema: z.object({}), outputSchem
   .then(pong)
   .commit();
 
-export function createMastra(databaseUrl: string) {
+export type AiDeps = Omit<AutofillDeps, 'agent'> & {
+  /** Claude. Without it, autofill asks the person every required field their saved answers don't cover. */
+  model?: MastraModelConfig;
+};
+
+export function createMastra(databaseUrl: string, ai: AiDeps) {
   const storage = new PostgresStore({ id: 'api', connectionString: databaseUrl, schemaName: 'mastra', max: 5 });
-  const mastra = new Mastra({ workflows: { ping }, storage, logger: false });
+  const formFiller = ai.model && createFormFiller(ai.model);
+  const autofill = createAutofillWorkflow({ ...ai, agent: formFiller });
+  const mastra = new Mastra({
+    agents: { ...(formFiller ? { formFiller } : {}) },
+    workflows: { ping, autofill },
+    storage,
+    // Registering the agent here matters: on its own it logs model failures to the console, request included.
+    logger: false,
+  });
   return {
     mastra,
+    autofill: autofillRuns(mastra),
     async close() {
       await mastra.shutdown();
       await storage.close();

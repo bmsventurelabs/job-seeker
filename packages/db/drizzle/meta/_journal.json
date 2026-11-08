@@ -22,6 +22,13 @@
       "when": 1794052618350,
       "tag": "0002_thick_colossus",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1794128712013,
+      "tag": "0003_nervous_hex",
+      "breakpoints": true
     }
   ]
 }

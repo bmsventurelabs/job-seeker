@@ -72,7 +72,7 @@ function fakeStorage(objects: Map<string, Buffer>) {
     delete: async () => {},
     deletePrefix: async () => 0,
     ensureBucket: async () => {},
-    allowBrowserUploads: async () => {},
+    allowBrowserAccess: async () => {},
   } satisfies Storage;
 }
 

@@ -28,14 +28,14 @@ describe.skipIf(!available)('profiles (Postgres)', () => {
     bucket: 'test',
     presignPut: async (key, { contentType, contentLength }) =>
       `https://bucket.test/put/${key}?type=${contentType}&size=${contentLength}`,
-    presignGet: async () => 'https://bucket.test/get',
+    presignGet: async (key, options) => `https://bucket.test/get/${key}?expires=${options?.expiresIn}`,
     get: async () => null,
     head: async (key) => objects.get(key) ?? null,
     put: async (key, body) => void objects.set(key, { size: body.length, body: String(body) }),
     delete: async (key) => void objects.delete(key),
     deletePrefix: async () => 0,
     ensureBucket: async () => {},
-    allowBrowserUploads: async () => {},
+    allowBrowserAccess: async () => {},
   } satisfies Storage;
 
   beforeAll(async () => {
@@ -252,6 +252,29 @@ describe.skipIf(!available)('profiles (Postgres)', () => {
       expect(jobs).toEqual([{ name: 'cv.parse', data: { profileId: id } }]);
     });
 
+    it('links to the CV file for autofill, for a short while', async () => {
+      const user = await signIn();
+      const { id } = await createProfile(user);
+      expect((await user.call('GET', `/profiles/${id}/cv/file`)).status).toBe(404);
+      objects.set(`cv/${user.id}/${id}/cv`, { size: 1234 });
+      await user.call('POST', `/profiles/${id}/cv/uploaded`, { fileName: 'Thandi CV.pdf' });
+      const res = await user.call('GET', `/profiles/${id}/cv/file`);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({
+        url: `https://bucket.test/get/cv/${user.id}/${id}/cv?expires=120`,
+        fileName: 'Thandi CV.pdf',
+      });
+    });
+
+    it('has no file to attach for a pasted CV', async () => {
+      const user = await signIn();
+      const { id } = await createProfile(user);
+      await user.call('POST', `/profiles/${id}/cv/text`, { text: 'My CV' });
+      const res = await user.call('GET', `/profiles/${id}/cv/file`);
+      expect(res.status).toBe(404);
+      expect(await errorCode(res)).toBe('not_found');
+    });
+
     it('refuses a new CV or edits while one is being read', async () => {
       const user = await signIn();
       const { id } = await createProfile(user);
@@ -297,6 +320,7 @@ describe.skipIf(!available)('profiles (Postgres)', () => {
       ['POST', '/profiles/:id/cv', { fileName: 'cv.pdf', size: 10 }],
       ['POST', '/profiles/:id/cv/uploaded', { fileName: 'cv.pdf' }],
       ['POST', '/profiles/:id/cv/text', { text: 'Stolen' }],
+      ['GET', '/profiles/:id/cv/file'],
     ];
 
     it.each(routes)('%s %s answers 404 to anyone else and changes nothing', async (method, path, body) => {

@@ -1,5 +1,6 @@
 // Zod schemas shared by the extension, api and worker; the TypeScript types are inferred from them.
 export * from './auth';
+export * from './autofill';
 export * from './errors';
 export * from './health';
 export * from './jobs';

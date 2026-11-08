@@ -1,7 +1,13 @@
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
+import { createAutofill } from '@/lib/autofill';
 import type { InputOf, Message, Reply, Requests, RequestType } from '@/lib/messages';
+import type { PageRequest } from '@/lib/page';
 import { createSession, SessionError } from '@/lib/session';
+
+/** How long a job page may take to load before its form is looked for anyway. */
+const LOAD_TIMEOUT_MS = 20_000;
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export default defineBackground(() => {
   const session = createSession({
@@ -9,6 +15,32 @@ export default defineBackground(() => {
     extensionId: browser.runtime.id,
     storage: browser.storage.local,
     launchWebAuthFlow: (url) => browser.identity.launchWebAuthFlow({ url, interactive: true }),
+  });
+
+  const autofill = createAutofill({
+    async waitForLoad(tabId) {
+      const end = Date.now() + LOAD_TIMEOUT_MS;
+      while ((await browser.tabs.get(tabId)).status !== 'complete' && Date.now() < end) await sleep(250);
+    },
+    async inject(tabId) {
+      const results = await browser.scripting.executeScript({
+        target: { tabId, allFrames: true },
+        files: ['/content-scripts/autofill.js'],
+      });
+      return results.map((result) => result.frameId);
+    },
+    ask: <T>(tabId: number, frameId: number, request: PageRequest) =>
+      browser.tabs.sendMessage(tabId, request, { frameId }) as Promise<T>,
+    getProfile: (profileId) => session.getProfile({ profileId }),
+    cvFile: (profileId) => session.cvFile({ profileId }),
+    async fetchBytes(url) {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`CV download: HTTP ${res.status}`);
+      return res.arrayBuffer();
+    },
+    startAutofill: (input) => session.startAutofill(input),
+    answerAutofill: (input) => session.answerAutofill(input),
+    sleep,
   });
 
   const handlers: { [T in RequestType]: (input: InputOf<T>) => Promise<Requests[T]> } = {
@@ -28,6 +60,8 @@ export default defineBackground(() => {
     'jobs.list': (input) => session.listJobs(input),
     'jobs.get': (input) => session.getJob(input),
     'jobs.setFeedback': (input) => session.setJobFeedback(input).then(() => null),
+    'autofill.start': (input) => autofill.start(input),
+    'autofill.answer': (input) => autofill.answer(input),
   };
 
   // The toolbar icon opens the side panel.

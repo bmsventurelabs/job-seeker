@@ -61,11 +61,11 @@ export interface Storage {
   /** Creates the bucket if it doesn't exist. Local development and tests only (production: garage-init.sh). */
   ensureBucket(): Promise<void>;
   /**
-   * Lets these origins (the extension's) PUT through presigned URLs. Browsers ask the bucket first (CORS), and the
-   * extension's host permission covers only the api. Garage refuses every origin until this is set; MinIO allows all
+   * Lets these origins (the extension's) PUT CVs and GET them back (to attach to a form) through presigned URLs.
+   * Browsers ask the bucket first (CORS), and the extension's host permission covers only the api. Garage refuses every origin until this is set; MinIO allows all
    * of them and doesn't implement it.
    */
-  allowBrowserUploads(origins: string[]): Promise<void>;
+  allowBrowserAccess(origins: string[]): Promise<void>;
 }
 
 const DEFAULT_EXPIRY = 15 * 60;
@@ -155,7 +155,7 @@ export function createStorage(env: StorageEnv): Storage {
         await client.send(new CreateBucketCommand({ Bucket }));
       }
     },
-    async allowBrowserUploads(origins) {
+    async allowBrowserAccess(origins) {
       await client.send(
         new PutBucketCorsCommand({
           Bucket,
@@ -163,7 +163,7 @@ export function createStorage(env: StorageEnv): Storage {
             CORSRules: [
               {
                 AllowedOrigins: origins,
-                AllowedMethods: ['PUT'],
+                AllowedMethods: ['PUT', 'GET'],
                 AllowedHeaders: ['content-type'],
                 MaxAgeSeconds: 3600,
               },

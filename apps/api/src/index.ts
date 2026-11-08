@@ -1,5 +1,6 @@
 import type { Server } from 'node:http';
 import { createDatabase, type Database, ping, type Queue, startQueue } from '@job-seeker/db';
+import { mastraModel } from '@job-seeker/llm';
 import { flushSentry, sentryLogHooks, startSentry } from '@job-seeker/observability';
 import { createStorage } from '@job-seeker/storage';
 import { pino } from 'pino';
@@ -8,6 +9,12 @@ import { googleAuth } from './auth/google';
 import { loadEnv } from './env';
 import { createMastra } from './mastra';
 import { mastraRoutes } from './mastra/routes';
+
+/** A model failure without its content. */
+function agentError(err: unknown) {
+  const { name = 'Error', statusCode } = (err ?? {}) as { name?: string; statusCode?: number };
+  return new Error(`form-filler: ${name}${statusCode ? ` (HTTP ${statusCode})` : ''}`);
+}
 
 const env = loadEnv();
 const version = env.GIT_COMMIT_SHA?.slice(0, 7) ?? 'dev';
@@ -42,7 +49,12 @@ process.once('SIGTERM', () => void shutdown('SIGTERM'));
 process.once('SIGINT', () => void shutdown('SIGINT'));
 
 const database = (open.database = createDatabase(env.DATABASE_URL));
-const ai = (open.mastra = createMastra(env.DATABASE_URL));
+const ai = (open.mastra = createMastra(env.DATABASE_URL, {
+  db: database.db,
+  model: env.ANTHROPIC_API_KEY && { id: mastraModel('haiku'), apiKey: env.ANTHROPIC_API_KEY },
+  // Logged by name only: a model error carries the request, which holds the person's profile.
+  onAgentError: (err) => logger.error({ err: agentError(err) }, 'form-filler failed; asking the person instead'),
+}));
 const mastra = await mastraRoutes(ai.mastra);
 // The api only sends jobs; the worker handles them.
 const queue = (open.queue = await startQueue(env.DATABASE_URL, {
@@ -52,12 +64,15 @@ const queue = (open.queue = await startQueue(env.DATABASE_URL, {
 const storage = env.storage && createStorage(env.storage);
 // Locally the MinIO bucket has to be made; production's is made by deploy/garage-init.sh.
 if (storage && env.NODE_ENV === 'development') await storage.ensureBucket();
-// The extension uploads CVs straight to the bucket, which has to allow it (MinIO allows any site, Garage none).
-// Set on every start, so it follows EXTENSION_IDS. A failure leaves uploads broken, not the api.
+// The extension uploads CVs straight to the bucket and reads them back for autofill, which the bucket has to allow
+// (MinIO allows any site, Garage none). Set on every start, so it follows EXTENSION_IDS. A failure leaves uploads and
+// attachments broken, not the api.
 if (storage && env.NODE_ENV === 'production') {
   await storage
-    .allowBrowserUploads(env.EXTENSION_IDS.map((id) => `chrome-extension://${id}`))
-    .catch((err: unknown) => logger.error({ err }, 'bucket CORS not set: CV uploads from the extension will fail'));
+    .allowBrowserAccess(env.EXTENSION_IDS.map((id) => `chrome-extension://${id}`))
+    .catch((err: unknown) =>
+      logger.error({ err }, 'bucket CORS not set: CV uploads and autofill attachments from the extension will fail'),
+    );
 }
 
 const google =
@@ -80,6 +95,7 @@ if (!stopping) {
     mastra,
     profiles: { db: database.db, storage, sendJob: queue.send },
     jobs: { db: database.db },
+    autofill: { db: database.db, runs: ai.autofill },
   }).listen(env.PORT, () => {
     logger.info({ port: env.PORT, version, publicUrl: env.PUBLIC_URL, google: !!google }, 'api listening');
   }));

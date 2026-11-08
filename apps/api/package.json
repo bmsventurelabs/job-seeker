@@ -35,6 +35,7 @@
     "@job-seeker/contracts": "workspace:*",
     "@job-seeker/core": "workspace:*",
     "@job-seeker/db": "workspace:*",
+    "@job-seeker/llm": "workspace:*",
     "@job-seeker/observability": "workspace:*",
     "@job-seeker/storage": "workspace:*",
     "@types/express": "5.0.6",

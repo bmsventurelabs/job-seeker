@@ -22,6 +22,8 @@ const Env = z
     // Google sign-in is off (503) until both are set.
     GOOGLE_CLIENT_ID: z.string().min(1).optional(),
     GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+    // Claude, for the form-filler. Without it, autofill asks the person what their saved answers don't cover.
+    ANTHROPIC_API_KEY: z.string().min(1).optional(),
     // The extensions a sign-in may hand its code to, comma-separated.
     EXTENSION_IDS: z
       .string()

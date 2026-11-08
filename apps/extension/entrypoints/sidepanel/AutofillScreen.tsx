@@ -1,0 +1,252 @@
+// The autofill assistant from docs/Job Seeker Extension UI.html: the form found and how much of it is filled, each
+// field's state, and the question the workflow is waiting on. The person reviews and presses Submit on the page.
+// Cover letters arrive later in Phase 3; "I submitted — add to tracker" comes with the tracker in Phase 4.
+import type { FormBuilder, FormField } from '@job-seeker/contracts';
+import { useCallback, useEffect, useState } from 'react';
+import { browser } from 'wxt/browser';
+import { ask } from '@/lib/ask';
+import { type AutofillView, type FormView, progress, type RowStatus } from '@/lib/autofill';
+import { BackIcon, Notice, SearchIcon } from './parts';
+
+const BUILDERS: Record<FormBuilder, string> = { greenhouse: 'Greenhouse', lever: 'Lever' };
+const STATUS: Record<RowStatus, string> = {
+  filled: 'Filled',
+  ai: 'AI draft · review',
+  needs_you: 'Needs you',
+  left: 'Left for you',
+};
+/** Up to this many options show as buttons; more, as a list. */
+const MAX_BUTTONS = 6;
+
+export interface AutofillJob {
+  id: string;
+  title: string;
+  company: string;
+  applyUrl: string;
+}
+
+interface AutofillScreenProps {
+  profileId: string;
+  job: AutofillJob;
+  tabId: number;
+  onBack(): void;
+  onSignedOut(): void;
+}
+
+/** Asks for a site; Chrome shows its prompt only the first time. Needs the click that called it. */
+const allow = (origin: string) => browser.permissions.request({ origins: [`${origin}/*`] }).catch(() => false);
+
+export function AutofillScreen({ profileId, job, tabId, onBack, onSignedOut }: AutofillScreenProps) {
+  const [view, setView] = useState<AutofillView | undefined>(undefined);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(true);
+
+  const scan = useCallback(
+    () =>
+      ask('autofill.start', { profileId, jobId: job.id, tabId }).then((reply) => {
+        setBusy(false);
+        if (reply.ok) {
+          setError('');
+          setView(reply.data);
+        } else if (reply.code === 'signed_out') onSignedOut();
+        else setError(reply.message);
+      }),
+    [profileId, job.id, tabId, onSignedOut],
+  );
+
+  useEffect(() => {
+    void scan();
+  }, [scan]);
+
+  async function scanAgain(origin?: string) {
+    // The click is what lets Chrome ask, so the permission comes before anything else.
+    if (origin && !(await allow(origin))) {
+      setError('Job Seeker can only fill the form once you allow it on that site.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    await scan();
+  }
+
+  async function answer(form: FormView, value: string, save: boolean) {
+    setBusy(true);
+    setError('');
+    const reply = await ask('autofill.answer', { view: form, answer: value, save });
+    setBusy(false);
+    if (reply.ok) setView(reply.data);
+    else if (reply.code === 'signed_out') onSignedOut();
+    else setError(reply.message);
+  }
+
+  return (
+    <div className="screen">
+      <header className="bar autofill-bar">
+        <button className="icon back" aria-label="Back to job" onClick={onBack}>
+          <BackIcon />
+        </button>
+        <div className="autofill-title">
+          <span className="autofill-job">Apply · {job.title}</span>
+          <span className="muted small">{job.company} · on this tab</span>
+        </div>
+      </header>
+      <main className="content detail">
+        {error && <p role="status">{error}</p>}
+        {!view ? (
+          error ? (
+            <Notice action={{ label: 'Try again', run: () => void scan() }}>{error}</Notice>
+          ) : (
+            <Notice>Looking for the application form…</Notice>
+          )
+        ) : view.status === 'form' ? (
+          <FormProgress view={view} busy={busy} onAnswer={(value, save) => void answer(view, value, save)} />
+        ) : (
+          <NoForm view={view} busy={busy} applyOrigin={new URL(job.applyUrl).origin} onScan={scanAgain} />
+        )}
+      </main>
+      <div className="detail-foot">
+        <p className="small muted center">Review, then submit on the page.</p>
+      </div>
+    </div>
+  );
+}
+
+function FormProgress({
+  view,
+  busy,
+  onAnswer,
+}: {
+  view: FormView;
+  busy: boolean;
+  onAnswer(value: string, save: boolean): void;
+}) {
+  const { done, total } = progress(view.rows);
+  return (
+    <>
+      <section className="panel">
+        <div className="found">
+          <span className="found-label">✓ {BUILDERS[view.builder]} form found</span>
+          <strong>
+            {done} / {total} fields
+          </strong>
+        </div>
+        <div className="progress-track" aria-hidden="true">
+          <span className="progress-bar" style={{ width: `${total ? Math.round((done / total) * 100) : 0}%` }} />
+        </div>
+      </section>
+
+      <section className="panel rows" aria-label="Fields">
+        {view.rows.map((row) => (
+          <div className="fill-row" key={row.fieldId}>
+            <span className="fill-label">{row.label}</span>
+            <span className="fill-status" data-status={row.status}>
+              {row.note ?? STATUS[row.status]}
+            </span>
+          </div>
+        ))}
+      </section>
+
+      {view.question && <Question key={view.question.id} field={view.question} busy={busy} onAnswer={onAnswer} />}
+    </>
+  );
+}
+
+function Question({
+  field,
+  busy,
+  onAnswer,
+}: {
+  field: FormField;
+  busy: boolean;
+  onAnswer(value: string, save: boolean): void;
+}) {
+  const [save, setSave] = useState(true);
+  const [value, setValue] = useState('');
+  const choice = field.kind === 'select' || field.kind === 'radio' || field.kind === 'checkbox';
+  const buttons = choice && field.options.length > 0 && field.options.length <= MAX_BUTTONS;
+
+  return (
+    <section className="panel question" aria-labelledby="question-label">
+      <span className="question-kicker">Question for you</span>
+      <span className="question-label" id="question-label">
+        {field.label}
+      </span>
+      {buttons ? (
+        <div className="choices">
+          {field.options.map((option) => (
+            <button className="choice" key={option} disabled={busy} onClick={() => onAnswer(option, save)}>
+              {option}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <form
+          className="answer"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (value.trim()) onAnswer(value, save);
+          }}
+        >
+          {choice ? (
+            <select aria-label="Your answer" value={value} onChange={(e) => setValue(e.target.value)}>
+              <option value="">Choose…</option>
+              {field.options.map((option) => (
+                <option key={option}>{option}</option>
+              ))}
+            </select>
+          ) : (
+            <textarea aria-label="Your answer" rows={3} value={value} onChange={(e) => setValue(e.target.value)} />
+          )}
+          <button className="primary" disabled={busy || !value.trim()}>
+            Use this answer
+          </button>
+        </form>
+      )}
+      <label className="save-answer">
+        <input type="checkbox" checked={save} onChange={(e) => setSave(e.target.checked)} />
+        Save this answer to my profile
+      </label>
+    </section>
+  );
+}
+
+interface NoFormProps {
+  view: Exclude<AutofillView, FormView>;
+  busy: boolean;
+  applyOrigin: string;
+  onScan(origin?: string): void;
+}
+
+function NoForm({ view, busy, applyOrigin, onScan }: NoFormProps) {
+  const embedded = view.status === 'no_form' ? view.embedded : null;
+  return (
+    <section className="panel no-form">
+      <div className="no-form-icon">
+        <SearchIcon />
+      </div>
+      {embedded ? (
+        <>
+          <h2>The form is in a frame from {new URL(embedded).host}</h2>
+          <p>Allow Job Seeker there to fill it.</p>
+          <button className="primary" disabled={busy} onClick={() => onScan(embedded)}>
+            Allow and scan again
+          </button>
+        </>
+      ) : (
+        <>
+          <h2>
+            {view.status === 'no_access' ? 'Job Seeker can’t read this page' : 'No application form on this page'}
+          </h2>
+          <p>Open the application form, then scan again.</p>
+          <button
+            className="primary"
+            disabled={busy}
+            onClick={() => onScan(view.status === 'no_access' ? applyOrigin : undefined)}
+          >
+            Scan again
+          </button>
+        </>
+      )}
+    </section>
+  );
+}

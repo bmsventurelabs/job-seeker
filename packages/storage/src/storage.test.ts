@@ -39,8 +39,8 @@ describe.skipIf(!reachable)('storage (MinIO)', () => {
 });
 
 // MinIO doesn't implement bucket CORS, so this checks the request Garage gets.
-describe('allowBrowserUploads', () => {
-  it('sets one rule: PUT with a content type, from the given origins only', async () => {
+describe('allowBrowserAccess', () => {
+  it('sets one rule: PUT and GET, with a content type, from the given origins only', async () => {
     const { createServer } = await import('node:http');
     const seen: { method?: string; url?: string; body: string } = { body: '' };
     const server = createServer((req, res) => {
@@ -60,7 +60,7 @@ describe('allowBrowserUploads', () => {
         S3_SECRET_ACCESS_KEY: 'secret',
         S3_FORCE_PATH_STYLE: true,
       });
-      await storage.allowBrowserUploads(['chrome-extension://abc']);
+      await storage.allowBrowserAccess(['chrome-extension://abc']);
     } finally {
       server.close();
     }
@@ -70,7 +70,8 @@ describe('allowBrowserUploads', () => {
     expect(rules).toHaveLength(1);
     expect(seen.body).toContain('<AllowedOrigin>chrome-extension://abc</AllowedOrigin>');
     expect(seen.body).toContain('<AllowedMethod>PUT</AllowedMethod>');
-    expect(seen.body).not.toContain('<AllowedMethod>GET</AllowedMethod>');
+    expect(seen.body).toContain('<AllowedMethod>GET</AllowedMethod>');
+    expect(seen.body).not.toContain('<AllowedMethod>DELETE</AllowedMethod>');
     expect(seen.body).toContain('<AllowedHeader>content-type</AllowedHeader>');
   });
 });

@@ -32,7 +32,7 @@ describe.skipIf(!available)('sign-in and Mastra (Postgres)', () => {
   beforeAll(async () => {
     testDb = await createTestDatabase();
     database = createDatabase(testDb.url, { max: 3 });
-    ai = createMastra(testDb.url);
+    ai = createMastra(testDb.url, { db: database.db });
     const app = createApp({
       logger: pino({ level: 'silent' }),
       version: 'test',
