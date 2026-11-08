@@ -1,12 +1,15 @@
 // The content script: injected into a job page's frames only when the person presses Autofill (no `matches`, so it
-// adds no host permission). It reads the form's fields and fills them when the service worker asks; it sends nothing
-// on its own, and never submits.
+// adds no host permission). It reads the form's fields and fills them when the service worker asks, and never submits.
+// On a form shown one page at a time (Workday), it says when the page moves on, and nothing more.
 import { browser } from 'wxt/browser';
 import { defineContentScript } from 'wxt/utils/define-content-script';
 import { fill } from '@/adapters/dom';
-import { embeddedBuilder, findAdapter } from '@/adapters/index';
+import { embeddedBuilder, findAdapter, pagedAdapter } from '@/adapters/index';
 import type { ScannedField } from '@/adapters/types';
-import type { FillReport, PageRequest, PageScan } from '@/lib/page';
+import type { FillReport, PageChanged, PageRequest, PageScan } from '@/lib/page';
+
+/** How long the page must stay still before a new page counts: Workday draws one in several passes. */
+const SETTLE_MS = 600;
 
 export default defineContentScript({
   registration: 'runtime',
@@ -30,7 +33,9 @@ export default defineContentScript({
       // One at a time: an open dropdown would swallow the next field's clicks.
       for (const { fieldId, value } of request.values) {
         const field = scanned.get(fieldId);
-        report[fieldId] = field ? await fill(field.control, value).catch(() => false) : false;
+        report[fieldId] = field
+          ? await fill(field.control, field.format ? field.format(value) : value).catch(() => false)
+          : false;
       }
       if (request.cv) {
         const field = scanned.get(request.cv.fieldId);
@@ -49,5 +54,27 @@ export default defineContentScript({
     browser.runtime.onMessage.addListener(listener);
     // Injected again on "Scan again": the new copy takes over.
     ctx.onInvalidated(() => browser.runtime.onMessage.removeListener(listener));
+
+    const paged = pagedAdapter();
+    if (paged?.step) {
+      const step = () => paged.step!();
+      let last = step();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const observer = new MutationObserver(() => {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          const now = step();
+          if (now === last) return;
+          last = now;
+          if (now)
+            void browser.runtime.sendMessage({ type: 'jobseeker.page-changed' } satisfies PageChanged).catch(() => {});
+        }, SETTLE_MS);
+      });
+      observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+      ctx.onInvalidated(() => {
+        observer.disconnect();
+        clearTimeout(timer);
+      });
+    }
   },
 });

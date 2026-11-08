@@ -100,6 +100,7 @@ export function createAutofill(deps: AutofillDeps) {
   /** The frame with the form, looking again while the page draws it. */
   async function findForm(tabId: number, frames: number[]) {
     let embedded: string | null = null;
+    let empty: { frameId: number; scan: Extract<PageScan, { form: true }> } | null = null;
     for (let attempt = 0; attempt < SCAN_TRIES; attempt++) {
       if (attempt) await deps.sleep(SCAN_GAP_MS);
       const scans = await Promise.all(
@@ -113,11 +114,13 @@ export function createAutofill(deps: AutofillDeps) {
       let best: { frameId: number; scan: Extract<PageScan, { form: true }> } | null = null;
       for (const { frameId, scan } of scans) {
         if (scan?.form && scan.fields.length > (best?.scan.fields.length ?? 0)) best = { frameId, scan };
+        else if (scan?.form) empty ??= { frameId, scan };
         else if (scan && !scan.form) embedded ??= scan.embedded;
       }
       if (best) return { found: best } as const;
     }
-    return { found: null, embedded } as const;
+    // A form page with nothing to fill (Workday's Review): found, once it has had time to draw its fields.
+    return empty ? ({ found: empty } as const) : ({ found: null, embedded } as const);
   }
 
   return {
@@ -147,6 +150,7 @@ export function createAutofill(deps: AutofillDeps) {
 
       for (const field of scan.fields) {
         if (field.plan === 'left') row(field.id).status = 'left';
+        else if (field.plan === 'done') row(field.id).status = 'filled';
         else if (field.plan === 'question') questions.push(field);
         else if (field.plan === 'profile') {
           const value = field.key && profileValue(field.key, profile.data);

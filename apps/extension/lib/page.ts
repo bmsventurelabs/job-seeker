@@ -5,9 +5,10 @@ import type { ProfileKey } from '@job-seeker/core';
 
 /**
  * What to do with a field. profile: the adapter knows which profile value it takes. cv: attach the CV file. question:
- * the autofill workflow's. left: the person's own (demographic questions, other files).
+ * the autofill workflow's. left: the person's own (demographic questions, consents, other files). done: the page
+ * already holds a value (a saved draft's, or a default), which stays.
  */
-export type FillPlan = 'profile' | 'cv' | 'question' | 'left';
+export type FillPlan = 'profile' | 'cv' | 'question' | 'left' | 'done';
 
 export interface PageField extends FormField {
   plan: FillPlan;
@@ -34,6 +35,11 @@ export interface CvFile {
 export type PageRequest =
   | { type: 'jobseeker.scan' }
   | { type: 'jobseeker.fill'; values: FillValue[]; cv: (CvFile & { fieldId: string }) | null };
+
+/** From the content script, unasked: the form moved on to another page (Workday's next step), to be scanned. */
+export interface PageChanged {
+  type: 'jobseeker.page-changed';
+}
 
 /** Per field: whether the value is on the page now. */
 export type FillReport = Record<string, boolean>;

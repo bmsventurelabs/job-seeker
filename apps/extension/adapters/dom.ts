@@ -11,8 +11,14 @@ export type Control =
   | { type: 'select'; selector: string }
   /** A react-select dropdown, found by its text input. */
   | { type: 'react-select'; selector: string }
-  /** Checkboxes or radios sharing a name. */
+  /** Checkboxes or radios: every input of the group. */
   | { type: 'group'; selector: string }
+  /** One checkbox, answered Yes or No. */
+  | { type: 'box'; selector: string }
+  /** A button that opens a listbox of options (Workday's dropdowns). */
+  | { type: 'listbox'; selector: string }
+  /** A search box that picks items from a list as you type and press Enter (Workday's prompts). */
+  | { type: 'prompt'; selector: string }
   | { type: 'file'; selector: string };
 
 export const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -66,6 +72,114 @@ function setValue(el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
 
 const key = (el: Element, name: string) =>
   el.dispatchEvent(new KeyboardEvent('keydown', { key: name, code: name, bubbles: true, cancelable: true }));
+
+/** A click with the pointer and mouse events before it, which some pages listen for instead. */
+function press(el: HTMLElement) {
+  for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) {
+    const Event = type.startsWith('pointer') && typeof PointerEvent === 'function' ? PointerEvent : MouseEvent;
+    el.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }));
+  }
+  el.click();
+}
+
+/** A checkbox or radio as the person reads it: its label, wrapping it or pointing at it. */
+export function optionLabel(input: HTMLInputElement): string {
+  const pointing = input.id ? document.querySelector(`label[for="${CSS.escape(input.id)}"]`) : null;
+  return text(input.closest('label')) || text(pointing) || input.value;
+}
+
+const PLACEHOLDER = /^(select one|select\.*|choose\.*)$/i;
+
+/** The options of an open listbox, without its placeholder. */
+const listboxOptions = (list: Element) =>
+  [...list.querySelectorAll<HTMLElement>('[role="option"]')].filter(
+    (o) => o.getAttribute('aria-disabled') !== 'true' && text(o) && !PLACEHOLDER.test(text(o)),
+  );
+
+/** The listbox a dropdown button opened: the one it names, which some pages name only once it is open. */
+function openList(button: HTMLElement): HTMLElement | null {
+  const id = button.getAttribute('aria-controls');
+  const list = id ? document.getElementById(id) : null;
+  return list && listboxOptions(list).length ? list : null;
+}
+
+/** Opens a dropdown and waits for its options, which arrive a moment after the list. */
+async function openListbox(button: HTMLElement): Promise<HTMLElement | null> {
+  press(button);
+  return waitFor(() => openList(button), 1_500);
+}
+
+const closeListbox = (list: HTMLElement) => key(list, 'Escape');
+
+/** A dropdown button's value: its text, unless that is the placeholder. */
+export function listboxValue(button: Element): string {
+  const value = text(button);
+  return PLACEHOLDER.test(value) ? '' : value;
+}
+
+/** Opens a dropdown, reads its options and closes it again. */
+export async function readListbox(button: HTMLElement): Promise<string[]> {
+  const list = await openListbox(button);
+  if (!list) return [];
+  const options = listboxOptions(list).map((o) => text(o));
+  closeListbox(list);
+  return options;
+}
+
+async function pickListbox(button: HTMLElement, value: string): Promise<boolean> {
+  const list = await openListbox(button);
+  if (!list) return false;
+  const options = listboxOptions(list);
+  const chosen = matchOption(
+    options.map((o) => text(o)),
+    value,
+  );
+  const option = options.find((o) => text(o) === chosen);
+  if (!option) {
+    closeListbox(list);
+    return false;
+  }
+  press(option);
+  return !!(await waitFor(() => (text(button) === chosen ? true : null), 1_500));
+}
+
+/** The items a prompt holds now, and the list its search shows. */
+const pickedItems = (input: HTMLElement) =>
+  [
+    ...(input.closest('[data-fkit-id]') ?? input.parentElement!).querySelectorAll(
+      '[data-automation-id="selectedItem"]',
+    ),
+  ].map((item) => text(item));
+const promptResults = () => [
+  ...document.querySelectorAll<HTMLElement>('[data-automation-id="activeListContainer"] [role="option"]'),
+];
+
+/**
+ * Searches a prompt for the value and picks the item that means it. Enter picks the only item that matches; with more,
+ * the matching item is clicked in the list.
+ */
+async function pickPrompt(input: HTMLInputElement, value: string): Promise<boolean> {
+  const has = () => (matchOption(pickedItems(input), value) ? true : null);
+  input.focus();
+  setValue(input, value);
+  key(input, 'Enter');
+  if (!(await waitFor(has, 800))) {
+    const item = await waitFor(() => {
+      const results = promptResults();
+      const chosen = matchOption(
+        results.map((r) => text(r)),
+        value,
+      );
+      return results.find((r) => text(r) === chosen);
+    }, 1_200);
+    if (item) press(item);
+  }
+  const picked = await waitFor(has, 1_500);
+  key(input, 'Escape');
+  if (!picked) setValue(input, '');
+  input.blur();
+  return !!picked;
+}
 
 /** react-select renders its options with ids from its instance id, which Greenhouse sets to the input's id. */
 const reactOptions = (input: HTMLInputElement) =>
@@ -144,7 +258,10 @@ export async function fill(control: Control, value: string, file?: { name: strin
     case 'input': {
       const el = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(control.selector);
       if (!el) return false;
+      // Focused and left as the person would: some pages save a value only when the field loses focus.
+      el.focus();
       setValue(el, value);
+      el.blur();
       return el.value === value;
     }
     case 'autocomplete': {
@@ -180,12 +297,26 @@ export async function fill(control: Control, value: string, file?: { name: strin
     }
     case 'group': {
       const inputs = [...document.querySelectorAll<HTMLInputElement>(control.selector)];
-      const labelOf = (input: HTMLInputElement) => text(input.closest('label')) || input.value;
-      const chosen = matchOption(inputs.map(labelOf), value);
-      const input = inputs.find((i) => labelOf(i) === chosen);
+      const chosen = matchOption(inputs.map(optionLabel), value);
+      const input = inputs.find((i) => optionLabel(i) === chosen);
       if (!input) return false;
       if (!input.checked) input.click();
       return input.checked;
+    }
+    case 'box': {
+      const el = document.querySelector<HTMLInputElement>(control.selector);
+      const yes = matchOption(['Yes', 'No'], value);
+      if (!el || !yes) return false;
+      if (el.checked !== (yes === 'Yes')) el.click();
+      return el.checked === (yes === 'Yes');
+    }
+    case 'listbox': {
+      const el = document.querySelector<HTMLElement>(control.selector);
+      return el ? pickListbox(el, value) : false;
+    }
+    case 'prompt': {
+      const el = document.querySelector<HTMLInputElement>(control.selector);
+      return el ? pickPrompt(el, value) : false;
     }
     case 'file': {
       const el = document.querySelector<HTMLInputElement>(control.selector);

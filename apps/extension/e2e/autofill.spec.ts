@@ -118,9 +118,69 @@ test('fills a Lever form, reusing the answer saved on the last one', async () =>
   await backToJobs();
 });
 
+test('fills a Workday application a page at a time, as the person continues', async () => {
+  const job = await autofill('Bookkeeper');
+  await expect(page.getByText('✓ Workday form found')).toBeVisible();
+  const box = (id: string) => job.locator(`[data-fkit-id="${id}"]`);
+  const exactRow = (label: string) =>
+    page.locator('.fill-row').filter({ has: page.locator('.fill-label', { hasText: new RegExp(`^${label}$`) }) });
+
+  // My Information: the name from the profile, the phone without the code the page shows beside it.
+  await expect(box('name--legalName--firstName').locator('input')).toHaveValue('Thandi');
+  await expect(box('name--legalName--lastName').locator('input')).toHaveValue('Nkosi');
+  await expect(box('phoneNumber--phoneNumber').locator('input')).toHaveValue('825550101');
+  // Already chosen on the page: kept.
+  await expect(exactRow('Country')).toContainText('Filled');
+  await expect(exactRow('Country Phone Code')).toContainText('Filled');
+  await expect(box('country--country').locator('button')).toHaveText('South Africa');
+
+  await expect(question()).toContainText('Have you worked for Protea Foods before?');
+  await question().getByRole('button', { name: 'No' }).click();
+  await expect(question()).toContainText('How Did You Hear About Us?');
+  await question().getByRole('textbox', { name: 'Your answer' }).fill('LinkedIn');
+  await question().getByRole('button', { name: 'Use this answer' }).click();
+  await expect(question()).toHaveCount(0);
+  await expect(job.getByRole('radio', { name: 'No' })).toBeChecked();
+  await expect(box('source--source').locator('[data-automation-id="selectedItem"]')).toHaveText('LinkedIn');
+  await expect(page.getByText('Review each page, then continue on the page.')).toBeVisible();
+  await shot('workday-my-information');
+
+  // My Experience: read again once the person continues.
+  await job.getByRole('button', { name: 'Save and Continue' }).click();
+  await expect(row('Upload a file')).toContainText('Thandi Nkosi CV.pdf');
+  await expect(
+    box('resumeAttachments--attachments').locator('[data-automation-id="file-upload-item-name"]'),
+  ).toHaveText('Thandi Nkosi CV.pdf');
+  await expect(box('socialNetworkAccounts--linkedInAccount').locator('input')).toHaveValue(
+    'https://www.linkedin.com/in/thandi-nkosi',
+  );
+
+  // Application Questions: the answer saved on the Greenhouse form.
+  await job.getByRole('button', { name: 'Save and Continue' }).click();
+  await expect(row('visa sponsorship')).toContainText('Filled');
+  await expect(box('primaryQuestionnaire--q1').locator('button')).toHaveText('No');
+  await expect(row('When can you start?')).toContainText('Left for you');
+  await expect(row('Why do you want to join')).toContainText('Left for you');
+
+  // Voluntary Disclosures: the person's own, consent included.
+  await job.getByRole('button', { name: 'Save and Continue' }).click();
+  await expect(row('Gender')).toContainText('Left for you');
+  await expect(row('I Agree')).toContainText('Left for you');
+  await expect(box('personalInfoPerson--gender').locator('button')).toHaveText('Select One');
+  await expect(box('termsAndConditions--acceptTermsAndAgreements').locator('input')).not.toBeChecked();
+
+  await job.getByRole('button', { name: 'Save and Continue' }).click();
+  await expect(page.getByText('Nothing to fill on this page.')).toBeVisible();
+  await shot('workday-review');
+  await backToJobs();
+});
+
 test('says when the page has no form, and scans again', async () => {
   const job = await autofill('Management Accountant');
-  await expect(page.getByRole('heading', { name: 'No application form on this page' })).toBeVisible();
+  // It looks for a while first: forms are often drawn late.
+  await expect(page.getByRole('heading', { name: 'No application form on this page' })).toBeVisible({
+    timeout: 10_000,
+  });
   await shot('no-form');
   await job.goto(job.url().replace('no-form.html', 'greenhouse.html'));
   await page.getByRole('button', { name: 'Scan again' }).click();

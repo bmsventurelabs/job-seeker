@@ -178,6 +178,37 @@ describe('autofill', () => {
     expect(view.runId).toBeNull();
   });
 
+  it('keeps what the page already holds, and sends it nowhere', async () => {
+    const { deps, fills, started } = fakes({
+      scans: [
+        [
+          {
+            form: true,
+            builder: 'workday',
+            fields: [
+              field({ id: 'country--country', label: 'Country*', plan: 'done', kind: 'select', required: true }),
+              ...FIELDS.slice(0, 2),
+            ],
+          },
+        ],
+      ],
+      startAutofill: async () => {
+        throw new Error('not reached');
+      },
+    });
+    const view = (await createAutofill(deps).start({ tabId: 7, profileId: PROFILE_ID, jobId: null })) as FormView;
+    expect(status(view)).toEqual({ 'country--country': 'filled', first_name: 'filled', email: 'filled' });
+    expect(fills[0]!.values.map((v) => v.fieldId)).toEqual(['first_name', 'email']);
+    expect(started).toHaveLength(0);
+  });
+
+  it('takes a form page with nothing to fill once it has had time to draw', async () => {
+    const { deps } = fakes({ scans: [[{ form: true, builder: 'workday', fields: [] }]] });
+    const view = (await createAutofill(deps).start({ tabId: 7, profileId: PROFILE_ID, jobId: null })) as FormView;
+    expect(view.status).toBe('form');
+    expect(view.rows).toEqual([]);
+  });
+
   it('says when there is no form, naming a builder’s frame it may not read', async () => {
     const { deps } = fakes({ scans: [[{ form: false, embedded: 'https://job-boards.greenhouse.io' }]] });
     expect(await createAutofill(deps).start({ tabId: 7, profileId: PROFILE_ID, jobId: null })).toEqual({

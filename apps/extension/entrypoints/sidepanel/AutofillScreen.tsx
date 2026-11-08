@@ -2,13 +2,14 @@
 // field's state, and the question the workflow is waiting on. The person reviews and presses Submit on the page.
 // Cover letters arrive later in Phase 3; "I submitted — add to tracker" comes with the tracker in Phase 4.
 import type { FormBuilder, FormField } from '@job-seeker/contracts';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { browser } from 'wxt/browser';
 import { ask } from '@/lib/ask';
 import { type AutofillView, type FormView, progress, type RowStatus } from '@/lib/autofill';
+import type { PageChanged } from '@/lib/page';
 import { BackIcon, Notice, SearchIcon } from './parts';
 
-const BUILDERS: Record<FormBuilder, string> = { greenhouse: 'Greenhouse', lever: 'Lever' };
+const BUILDERS: Record<FormBuilder, string> = { greenhouse: 'Greenhouse', lever: 'Lever', workday: 'Workday' };
 const STATUS: Record<RowStatus, string> = {
   filled: 'Filled',
   ai: 'AI draft · review',
@@ -40,10 +41,30 @@ export function AutofillScreen({ profileId, job, tabId, onBack, onSignedOut }: A
   const [view, setView] = useState<AutofillView | undefined>(undefined);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(true);
+  // One scan at a time; a page that moves on during one is scanned once it ends.
+  const scanning = useRef(false);
+  const again = useRef(false);
+
+  /** The page's form, read and filled; null when a scan already running will read it. */
+  const read = useCallback(async () => {
+    if (scanning.current) {
+      again.current = true;
+      return null;
+    }
+    scanning.current = true;
+    let reply;
+    do {
+      again.current = false;
+      reply = await ask('autofill.start', { profileId, jobId: job.id, tabId });
+    } while (again.current);
+    scanning.current = false;
+    return reply;
+  }, [profileId, job.id, tabId]);
 
   const scan = useCallback(
     () =>
-      ask('autofill.start', { profileId, jobId: job.id, tabId }).then((reply) => {
+      read().then((reply) => {
+        if (!reply) return;
         setBusy(false);
         if (reply.ok) {
           setError('');
@@ -51,12 +72,25 @@ export function AutofillScreen({ profileId, job, tabId, onBack, onSignedOut }: A
         } else if (reply.code === 'signed_out') onSignedOut();
         else setError(reply.message);
       }),
-    [profileId, job.id, tabId, onSignedOut],
+    [read, onSignedOut],
   );
 
   useEffect(() => {
     void scan();
   }, [scan]);
+
+  // A form shown a page at a time (Workday): each new page the person continues to is read and filled in turn.
+  useEffect(() => {
+    const listener = (message: PageChanged, sender: { tab?: { id?: number } }) => {
+      if (message?.type !== 'jobseeker.page-changed' || sender.tab?.id !== tabId) return false;
+      setBusy(true);
+      setView(undefined);
+      void scan();
+      return false;
+    };
+    browser.runtime.onMessage.addListener(listener);
+    return () => browser.runtime.onMessage.removeListener(listener);
+  }, [scan, tabId]);
 
   async function scanAgain(origin?: string) {
     // The click is what lets Chrome ask, so the permission comes before anything else.
@@ -105,7 +139,11 @@ export function AutofillScreen({ profileId, job, tabId, onBack, onSignedOut }: A
         )}
       </main>
       <div className="detail-foot">
-        <p className="small muted center">Review, then submit on the page.</p>
+        <p className="small muted center">
+          {view?.status === 'form' && view.builder === 'workday'
+            ? 'Review each page, then continue on the page. Job Seeker fills the next one.'
+            : 'Review, then submit on the page.'}
+        </p>
       </div>
     </div>
   );
@@ -136,6 +174,7 @@ function FormProgress({
       </section>
 
       <section className="panel rows" aria-label="Fields">
+        {view.rows.length === 0 && <p className="small muted">Nothing to fill on this page.</p>}
         {view.rows.map((row) => (
           <div className="fill-row" key={row.fieldId}>
             <span className="fill-label">{row.label}</span>

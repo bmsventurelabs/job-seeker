@@ -127,7 +127,7 @@ export const SEEDED_PROFILE: ProfileData = {
 export const SEEDED_CV_NAME = 'Thandi Nkosi CV.pdf';
 
 /**
- * The person, their ranked jobs, and their CV in the bucket. The first three jobs apply on the saved-down forms the
+ * The person, their ranked jobs, and their CV in the bucket. The first four jobs apply on the saved-down forms the
  * test server serves from `pagesUrl` (apps/extension/e2e/pages): Greenhouse, Lever, and a page with no form.
  */
 export async function seedJobs(db: Db, storage: Storage, pagesUrl: string): Promise<void> {
@@ -148,7 +148,12 @@ export async function seedJobs(db: Db, storage: Storage, pagesUrl: string): Prom
   const cvKey = `cv/${user!.id}/${profile!.id}/cv`;
   await storage.put(cvKey, '%PDF-1.4 Thandi Nkosi, Financial Accountant', { contentType: 'application/octet-stream' });
   await db.update(profiles).set({ cvFilePath: cvKey }).where(eq(profiles.id, profile!.id));
-  const forms = [`${pagesUrl}/greenhouse.html`, `${pagesUrl}/lever.html`, `${pagesUrl}/no-form.html`];
+  const forms = [
+    `${pagesUrl}/greenhouse.html`,
+    `${pagesUrl}/lever.html`,
+    `${pagesUrl}/no-form.html`,
+    `${pagesUrl}/workday.html`,
+  ];
 
   const now = Date.now();
   for (const [i, job] of [...NAMED, ...FILLER].entries()) {

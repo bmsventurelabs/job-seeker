@@ -2,7 +2,7 @@
 // whose options exist only while open, file uploads behind an "Attach" button, and the voluntary self-identification
 // survey in its own section.
 import { isDemographic, keyFromLabel, type ProfileKey } from '@job-seeker/core';
-import { byId, byName, type Control, kindOf, labelText, reactSelectOptions, shown, text } from './dom';
+import { byId, byName, type Control, kindOf, labelText, optionLabel, reactSelectOptions, shown, text } from './dom';
 import type { Adapter, ScannedField } from './types';
 
 /** Greenhouse's own ids for the profile fields; the rest are known by their label. */
@@ -69,9 +69,7 @@ export const greenhouse: Adapter = {
         options = await reactSelectOptions(el);
       } else if (isGroup) {
         control = { type: 'group', selector: byName('input', (el as HTMLInputElement).name) };
-        options = [...root.querySelectorAll<HTMLInputElement>(control.selector)].map(
-          (input) => text(input.closest('label')) || input.value,
-        );
+        options = [...root.querySelectorAll<HTMLInputElement>(control.selector)].map(optionLabel);
       } else if (el instanceof HTMLSelectElement) {
         control = { type: 'select', selector: byId(el.id) };
         options = [...el.options].filter((o) => o.value).map((o) => text(o));

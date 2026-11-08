@@ -1,7 +1,7 @@
 // Lever's apply page (jobs.lever.co/<company>/<id>/apply): one list item per question, plain HTML controls with
 // stable names, the resume upload first, and the demographic survey in its own sections.
 import { isDemographic, keyFromLabel, type ProfileKey } from '@job-seeker/core';
-import { byName, type Control, kindOf, labelText, selectOptions, shown, text } from './dom';
+import { byName, type Control, kindOf, labelText, optionLabel, selectOptions, shown, text } from './dom';
 import type { Adapter, ScannedField } from './types';
 
 /** Lever's own names for the profile fields; the rest are known by their label. */
@@ -49,9 +49,7 @@ export const lever: Adapter = {
       let options: string[] = [];
       if (kind === 'checkbox' || kind === 'radio') {
         control = { type: 'group', selector: byName('input', el.name) };
-        options = [...question.querySelectorAll<HTMLInputElement>(control.selector)].map(
-          (input) => text(input.closest('label')) || input.value,
-        );
+        options = [...question.querySelectorAll<HTMLInputElement>(control.selector)].map(optionLabel);
       } else if (el instanceof HTMLSelectElement) {
         control = { type: 'select', selector: byName('select', el.name) };
         options = selectOptions(el);

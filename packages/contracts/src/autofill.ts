@@ -5,7 +5,7 @@ import { JobId } from './listings';
 // the api's autofill workflow. Everything read from a page is written by whoever runs the page, so it is limited here.
 
 /** The form builders with a hand-written adapter. More arrive through Phase 3. */
-export const FORM_BUILDERS = ['greenhouse', 'lever'] as const;
+export const FORM_BUILDERS = ['greenhouse', 'lever', 'workday'] as const;
 export const FormBuilder = z.enum(FORM_BUILDERS);
 export type FormBuilder = z.infer<typeof FormBuilder>;
 
