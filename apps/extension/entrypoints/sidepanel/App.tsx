@@ -1,21 +1,15 @@
-// The empty side panel of Phase 0: sign in, and call the authenticated Mastra endpoint. The screens in
-// docs/Job Seeker Extension UI.html are built on top of this later.
-import type { MeResponse } from '@job-seeker/contracts';
-import { useEffect, useState } from 'react';
-import { browser } from 'wxt/browser';
-import type { Reply, Requests, RequestType } from '@/lib/messages';
-
-async function ask<T extends RequestType>(type: T): Promise<Reply<Requests[T]>> {
-  try {
-    return (await browser.runtime.sendMessage({ type })) as Reply<Requests[T]>;
-  } catch {
-    return { ok: false, code: 'failed', message: 'Something went wrong. Try again.' };
-  }
-}
+// The side panel: sign in, then the jobs screens for the active profile. Profile, tracker and settings screens from
+// docs/Job Seeker Extension UI.html aren't built yet, so until then the account row stands in for Settings.
+import type { MeResponse, Profile } from '@job-seeker/contracts';
+import { useCallback, useEffect, useState } from 'react';
+import { ask } from '@/lib/ask';
+import { JobsScreen } from './JobsScreen';
+import { AccountRow, AppHeader, Logo, Notice } from './parts';
 
 export function App() {
   const [user, setUser] = useState<MeResponse | null | undefined>(undefined);
   const [note, setNote] = useState('');
+  const signedOut = useCallback(() => setUser(null), []);
 
   useEffect(() => {
     void ask('session.get').then((reply) => {
@@ -40,25 +34,76 @@ export function App() {
     setNote('');
   }
 
-  async function ping() {
-    const reply = await ask('mastra.ping');
-    setNote(reply.ok ? `Mastra answered for ${reply.data.userId}` : reply.message);
-    if (!reply.ok && reply.code === 'signed_out') setUser(null);
-  }
-
   if (user === undefined) return null;
+  if (!user) {
+    return (
+      <main className="sign-in">
+        <div className="brand">
+          <Logo />
+          <span className="wordmark">Job Seeker</span>
+        </div>
+        <button className="primary" onClick={() => void signIn()}>
+          Sign in with Google
+        </button>
+        {note && <p role="status">{note}</p>}
+      </main>
+    );
+  }
+  return <SignedIn email={user.email} onSignOut={() => void signOut()} onSignedOut={signedOut} />;
+}
+
+interface SignedInProps {
+  email: string;
+  onSignOut(): void;
+  onSignedOut(): void;
+}
+
+function SignedIn({ email, onSignOut, onSignedOut }: SignedInProps) {
+  const [profiles, setProfiles] = useState<Profile[] | undefined>(undefined);
+  const [error, setError] = useState('');
+
+  const load = useCallback(
+    () =>
+      ask('profiles.list').then((reply) => {
+        if (reply.ok) {
+          setError('');
+          setProfiles(reply.data.profiles);
+        } else if (reply.code === 'signed_out') onSignedOut();
+        else setError(reply.message);
+      }),
+    [onSignedOut],
+  );
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const active = profiles?.find((profile) => profile.isActive) ?? profiles?.[0];
+  if (active) {
+    return (
+      <JobsScreen
+        key={active.id}
+        profile={active}
+        account={<AccountRow email={email} onSignOut={onSignOut} />}
+        onSignedOut={onSignedOut}
+      />
+    );
+  }
   return (
-    <main>
-      {user ? (
-        <>
-          <p>{user.email}</p>
-          <button onClick={() => void ping()}>Call Mastra</button>{' '}
-          <button onClick={() => void signOut()}>Sign out</button>
-        </>
-      ) : (
-        <button onClick={() => void signIn()}>Sign in with Google</button>
-      )}
-      {note && <p role="status">{note}</p>}
-    </main>
+    <div className="screen">
+      <AppHeader />
+      <main className="content">
+        {error ? (
+          <Notice action={{ label: 'Try again', run: () => void load() }}>{error}</Notice>
+        ) : profiles ? (
+          <Notice title="No profile yet">
+            Jobs are ranked against your profile, so they’ll show here once you have one.
+          </Notice>
+        ) : (
+          <Notice>Loading…</Notice>
+        )}
+      </main>
+      <AccountRow email={email} onSignOut={onSignOut} />
+    </div>
   );
 }

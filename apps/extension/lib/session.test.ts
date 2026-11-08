@@ -109,4 +109,86 @@ describe('session', () => {
     await session.signOut();
     expect(items.has('session')).toBe(false);
   });
+
+  describe('jobs', () => {
+    const PROFILE = '11111111-1111-4111-8111-111111111111';
+    const JOB = '22222222-2222-4222-8222-222222222222';
+    const detail = {
+      id: JOB,
+      source: 'lever',
+      url: 'https://jobs.example.com/1',
+      applyUrl: 'https://jobs.example.com/1/apply',
+      title: 'Accountant',
+      company: 'Acme',
+      location: 'Durban',
+      remote: false,
+      salaryMin: null,
+      salaryMax: null,
+      description: 'Keep the books.',
+      postedAt: null,
+      score: 70,
+      tier: 'High',
+      reasons: ['Ten years of bookkeeping'],
+      missingKeywords: [],
+      feedback: null,
+    };
+
+    function signedIn(handle: (path: string, init: RequestInit) => Response | undefined) {
+      return setup((path, init) => handle(path, init) ?? api(path, init));
+    }
+
+    it('asks for a page of a profile with the token, and never another shape', async () => {
+      const seen: RequestInit[] = [];
+      const { session, calls } = signedIn((path, init) => {
+        if (!path.startsWith('/profiles/')) return undefined;
+        seen.push(init);
+        return json({ jobs: [], counts: { all: 0, high: 0, saved: 0 } });
+      });
+      await session.signIn();
+      const list = await session.listJobs({ profileId: PROFILE, filter: 'high', limit: 50, offset: 50 });
+      expect(list.counts.all).toBe(0);
+      expect(calls.at(-1)).toBe(`/profiles/${PROFILE}/jobs?filter=high&limit=50&offset=50`);
+      expect(seen[0]!.headers).toMatchObject({ authorization: expect.stringMatching(/^Bearer /) });
+    });
+
+    it('reads one job', async () => {
+      const { session } = signedIn((path) => (path.endsWith(`/jobs/${JOB}`) ? json(detail) : undefined));
+      await session.signIn();
+      expect((await session.getJob({ profileId: PROFILE, jobId: JOB })).title).toBe('Accountant');
+    });
+
+    it('refuses a job whose link is not a web page, as the panel would open it', async () => {
+      const { session } = signedIn((path) =>
+        path.endsWith(`/jobs/${JOB}`) ? json({ ...detail, applyUrl: 'javascript:alert(1)' }) : undefined,
+      );
+      await session.signIn();
+      await expect(session.getJob({ profileId: PROFILE, jobId: JOB })).rejects.toThrow();
+    });
+
+    it('saves feedback with PUT and takes it back with DELETE', async () => {
+      const seen: RequestInit[] = [];
+      const { session, calls } = signedIn((path, init) => {
+        if (!path.endsWith('/feedback')) return undefined;
+        seen.push(init);
+        return new Response(null, { status: 204 });
+      });
+      await session.signIn();
+      await session.setJobFeedback({ profileId: PROFILE, jobId: JOB, action: 'saved' });
+      await session.setJobFeedback({ profileId: PROFILE, jobId: JOB, action: null });
+      expect(calls.at(-1)).toBe(`/profiles/${PROFILE}/jobs/${JOB}/feedback`);
+      expect(seen[0]).toMatchObject({ method: 'PUT', body: '{"action":"saved"}' });
+      expect(seen[1]).toMatchObject({ method: 'DELETE' });
+    });
+
+    it("passes on the api's message when feedback fails", async () => {
+      const { session } = signedIn((path) =>
+        path.endsWith('/feedback') ? json({ error: { code: 'not_found', message: 'No such job' } }, 404) : undefined,
+      );
+      await session.signIn();
+      await expect(session.setJobFeedback({ profileId: PROFILE, jobId: JOB, action: 'saved' })).rejects.toMatchObject({
+        code: 'failed',
+        message: 'No such job',
+      });
+    });
+  });
 });

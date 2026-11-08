@@ -1,8 +1,16 @@
 // Sign-in and every api call. Runs only in the service worker, which can be stopped at any moment, so the session
 // lives in storage and nothing here relies on staying in memory.
-import { type ErrorResponse, MeResponse, PingResult, TokenResponse } from '@job-seeker/contracts';
+import {
+  type ErrorResponse,
+  JobDetail,
+  JobList,
+  MeResponse,
+  PingResult,
+  ProfileList,
+  TokenResponse,
+} from '@job-seeker/contracts';
 import { z } from 'zod';
-import type { ErrorCode } from './messages';
+import type { ErrorCode, Inputs, JobRef } from './messages';
 import { makePkce } from './pkce';
 
 export class SessionError extends Error {
@@ -109,11 +117,15 @@ export function createSession({ apiUrl, extensionId, storage, launchWebAuthFlow,
     return res;
   }
 
-  async function me(): Promise<MeResponse> {
-    const res = await authed('/me');
+  async function read<S extends z.ZodType>(path: string, schema: S): Promise<z.output<S>> {
+    const res = await authed(path);
     if (!res.ok) throw await failure(res);
-    return MeResponse.parse(await res.json());
+    return schema.parse(await res.json());
   }
+
+  const me = () => read('/me', MeResponse);
+  const jobPath = ({ profileId, jobId }: JobRef) =>
+    `/profiles/${encodeURIComponent(profileId)}/jobs/${encodeURIComponent(jobId)}`;
 
   return {
     /** The signed-in user, or null. */
@@ -164,6 +176,25 @@ export function createSession({ apiUrl, extensionId, storage, launchWebAuthFlow,
       if (!res.ok) throw await failure(res);
       const run = (await res.json()) as { status?: string; result?: unknown };
       return PingResult.parse(run.result);
+    },
+
+    profiles: () => read('/profiles', ProfileList),
+
+    listJobs({ profileId, filter, limit, offset }: Inputs['jobs.list']): Promise<JobList> {
+      const query = new URLSearchParams({ filter, limit: String(limit), offset: String(offset) });
+      return read(`/profiles/${encodeURIComponent(profileId)}/jobs?${query}`, JobList);
+    },
+
+    getJob: (job: JobRef): Promise<JobDetail> => read(jobPath(job), JobDetail),
+
+    async setJobFeedback({ action, ...job }: Inputs['jobs.setFeedback']): Promise<void> {
+      const res = await authed(
+        `${jobPath(job)}/feedback`,
+        action
+          ? { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action }) }
+          : { method: 'DELETE' },
+      );
+      if (!res.ok) throw await failure(res);
     },
   };
 }

@@ -10,7 +10,8 @@
     "lint": "eslint .",
     "typecheck": "tsc -p .",
     "test": "vitest run",
-    "try-cv": "tsx --env-file-if-exists=.env src/try-cv.ts"
+    "try-cv": "tsx --env-file-if-exists=.env src/try-cv.ts",
+    "try-jobs": "tsx --env-file-if-exists=.env src/try-jobs.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1152.0",

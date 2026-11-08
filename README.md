@@ -2,7 +2,7 @@
 
 A Chrome extension for South African job seekers, backed by one server on xneelo Cloud. The design is in
 `docs/Job Seeker — Architecture Plan.md`, next to this repo's folder, and the screens in
-`docs/Job Seeker Extension UI.html`. This is Phase 0: the foundations.
+`docs/Job Seeker Extension UI.html`. Built so far: the foundations, the backend of Phase 1 (profiles), and Phase 2 (jobs and ranking) with its list and detail screens. The other screens come later.
 
 ## Layout
 
@@ -75,8 +75,18 @@ pnpm --filter @job-seeker/extension e2e
 
 ## Trying the CV parser
 
-There are no screens yet, so this is how to run the plan's Phase 1 test (5 real CVs, every core field right). It needs `ANTHROPIC_API_KEY` in `apps/worker/.env`, stores nothing, and prints the person's details to the terminal.
+There are no profile screens yet, so this is how to run the plan's Phase 1 test (5 real CVs, every core field right). It needs `ANTHROPIC_API_KEY` in `apps/worker/.env`, stores nothing, and prints the person's details to the terminal.
 
 ```bash
 pnpm --filter @job-seeker/worker try-cv /path/to/cv.pdf
 ```
+
+## Trying the ranking
+
+The jobs screens need a profile and there are no profile screens yet, so this is how to run the plan's Phase 2 test (your own top 10 look right to you). It needs `ANTHROPIC_API_KEY` and `OPENROUTER_API_KEY` in `apps/worker/.env`, and Postgres running with the migrations applied. `JSEARCH_API_KEY` and `ADZUNA_APP_ID` + `ADZUNA_APP_KEY` add the South African listings; without them it has only the public company boards, which are mostly remote tech jobs. It fetches jobs into the local database, ranks them for the CV as a throwaway user deleted at the end, and prints the top 10.
+
+```bash
+pnpm --filter @job-seeker/worker try-jobs /path/to/cv.pdf
+```
+
+Add `--no-fetch` to rank against the jobs already fetched.

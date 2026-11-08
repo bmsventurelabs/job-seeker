@@ -1,6 +1,6 @@
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
-import type { Reply, Requests, RequestType } from '@/lib/messages';
+import type { InputOf, Message, Reply, Requests, RequestType } from '@/lib/messages';
 import { createSession, SessionError } from '@/lib/session';
 
 export default defineBackground(() => {
@@ -11,19 +11,24 @@ export default defineBackground(() => {
     launchWebAuthFlow: (url) => browser.identity.launchWebAuthFlow({ url, interactive: true }),
   });
 
-  const handlers: { [T in RequestType]: () => Promise<Requests[T]> } = {
+  const handlers: { [T in RequestType]: (input: InputOf<T>) => Promise<Requests[T]> } = {
     'session.get': () => session.get(),
     'session.signIn': () => session.signIn(),
     'session.signOut': () => session.signOut().then(() => null),
     'mastra.ping': () => session.pingMastra(),
+    'profiles.list': () => session.profiles(),
+    'jobs.list': (input) => session.listJobs(input),
+    'jobs.get': (input) => session.getJob(input),
+    'jobs.setFeedback': (input) => session.setJobFeedback(input).then(() => null),
   };
 
   // The toolbar icon opens the side panel.
   void browser.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
 
-  browser.runtime.onMessage.addListener((message: { type: RequestType }, sender, sendResponse) => {
+  browser.runtime.onMessage.addListener((message: Message, sender, sendResponse) => {
     if (sender.id !== browser.runtime.id || !(message?.type in handlers)) return false;
-    handlers[message.type]().then(
+    const handler = handlers[message.type] as (input: unknown) => Promise<unknown>;
+    handler(message.input).then(
       (data): void => sendResponse({ ok: true, data } satisfies Reply<unknown>),
       (err: unknown): void =>
         sendResponse({

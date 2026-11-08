@@ -1,0 +1,153 @@
+// The jobs list and detail screens, in the built extension against the real api and Postgres, with the ranked list
+// the worker would have left (apps/api/src/e2e-seed.ts).
+import path from 'node:path';
+import { type BrowserContext, chromium, expect, type Page, test } from '@playwright/test';
+import type { browser } from 'wxt/browser';
+import { DEV_EXTENSION_ID, E2E_PORT } from '../playwright.config';
+
+// Inside page.evaluate: the panel's own global.
+declare const chrome: typeof browser;
+
+const extension = path.resolve(import.meta.dirname, '../.output/e2e/chrome-mv3-dev');
+const panel = `chrome-extension://${DEV_EXTENSION_ID}/sidepanel.html`;
+let context: BrowserContext;
+let page: Page;
+
+test.describe.configure({ mode: 'serial' });
+
+test.beforeAll(async () => {
+  context = await chromium.launchPersistentContext('', {
+    channel: 'chromium',
+    headless: true,
+    viewport: { width: 400, height: 760 },
+    args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
+  });
+  page = await context.newPage();
+  await page.goto(panel);
+  await page.getByRole('button', { name: 'Sign in with Google' }).click();
+  await expect(page.getByText('e2e@example.com')).toBeVisible();
+});
+
+test.afterAll(() => context?.close());
+
+const cards = () => page.getByRole('listitem');
+const shot = (name: string) => page.screenshot({ path: test.info().outputPath(`${name}.png`) });
+
+test('lists the active profile’s jobs, best fit first, and pages through them', async () => {
+  await expect(page.getByText('Accountant', { exact: true })).toBeVisible();
+  await expect(cards()).toHaveCount(50);
+  await expect(cards().first()).toContainText('Financial Accountant');
+  await expect(cards().first()).toContainText('86');
+  await expect(cards().first()).toContainText('Eight years of month-end close');
+  await expect(cards().first()).toContainText('Greenhouse');
+  await expect(cards().first()).toContainText('2 days ago');
+  await expect(page.getByText('55 jobs · best fit first')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'All 55' })).toHaveAttribute('aria-pressed', 'true');
+  await shot('list');
+
+  await page.getByRole('button', { name: 'Show more' }).click();
+  await expect(cards()).toHaveCount(55);
+  await expect(page.getByRole('button', { name: 'Show more' })).toHaveCount(0);
+});
+
+test('credits Adzuna on its jobs', async () => {
+  await expect(page.getByRole('listitem').filter({ hasText: 'Bookkeeper' })).toContainText('Jobs by Adzuna');
+});
+
+test('filters to high-fit jobs, and says when a filter has none', async () => {
+  await page.getByRole('button', { name: 'High fit 2' }).click();
+  await expect(cards()).toHaveCount(2);
+  await page.getByRole('button', { name: 'Saved 0' }).click();
+  await expect(page.getByText('No saved jobs yet')).toBeVisible();
+  await page.getByRole('button', { name: 'All 55' }).click();
+  await expect(cards()).toHaveCount(50);
+});
+
+test('opens a job with its score, reasons, missing keywords and links, and comes back to the same place', async () => {
+  const scrollTop = () => page.getByRole('main').evaluate((el) => el.scrollTop);
+  await page.getByRole('main').evaluate((el) => (el.scrollTop = 300));
+  // Playwright scrolls what it's about to click into view, so the place to come back to is where that leaves it.
+  await cards().nth(2).hover();
+  const place = await scrollTop();
+  expect(place).toBeGreaterThan(0);
+  await cards().nth(2).getByRole('button').click();
+
+  await expect(page.getByRole('heading', { name: /^Management Accountant/ })).toBeVisible();
+  // The list is still there underneath, hidden, which getByText alone would find too.
+  const detail = page.locator('main.detail');
+  await expect(detail.getByText('Medium fit')).toBeVisible();
+  await expect(detail.getByText('Asks for consolidations')).toBeVisible();
+  await expect(detail.getByText('Power BI')).toBeVisible();
+  await expect(detail.getByText('Prepare the group’s monthly management accounts.')).toBeVisible();
+  const apply = page.getByRole('link', { name: 'Open job page' });
+  await expect(apply).toHaveAttribute('href', /^https:\/\/jobs\.example\.com\/2\/apply$/);
+  await expect(apply).toHaveAttribute('target', '_blank');
+  await expect(page.getByRole('link', { name: 'Read full description' })).toHaveAttribute(
+    'href',
+    /^https:\/\/jobs\.example\.com\/2$/,
+  );
+  await shot('detail');
+
+  await page.getByRole('button', { name: 'Back to jobs' }).click();
+  await expect(page.getByRole('main')).toBeVisible();
+  expect(await scrollTop()).toBe(place);
+});
+
+test('fits a long title in the narrowest side panel', async () => {
+  await page.setViewportSize({ width: 320, height: 760 });
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  expect(overflow).toBe(false);
+  await shot('narrow');
+  await page.setViewportSize({ width: 400, height: 760 });
+});
+
+test('saves a job, keeping it saved after a reload, and takes it back', async () => {
+  await cards().first().getByRole('button').click();
+  const save = page.getByRole('button', { name: 'Save job' });
+  await expect(save).toHaveAttribute('aria-pressed', 'false');
+  await save.click();
+  await expect(save).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Back to jobs' }).click();
+  await expect(page.getByRole('button', { name: 'Saved 1' })).toBeVisible();
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Saved 1' }).click();
+  await expect(cards()).toHaveCount(1);
+  await cards().first().getByRole('button').click();
+  await expect(save).toHaveAttribute('aria-pressed', 'true');
+  await save.click();
+  await expect(save).toHaveAttribute('aria-pressed', 'false');
+  await page.getByRole('button', { name: 'Back to jobs' }).click();
+  await expect(page.getByRole('button', { name: 'Saved 0' })).toBeVisible();
+  await expect(page.getByText('No saved jobs yet')).toBeVisible();
+  await page.getByRole('button', { name: 'All 55' }).click();
+});
+
+test('not for me takes a job off the list once back, and can be undone while it is open', async () => {
+  await cards().nth(1).getByRole('button').click();
+  const notForMe = page.getByRole('button', { name: 'Not for me' });
+  await notForMe.click();
+  await expect(notForMe).toHaveAttribute('aria-pressed', 'true');
+  await notForMe.click();
+  await expect(notForMe).toHaveAttribute('aria-pressed', 'false');
+  await notForMe.click();
+  await expect(notForMe).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Back to jobs' }).click();
+  await expect(page.getByRole('button', { name: 'All 54' })).toBeVisible();
+  await expect(page.getByText('Senior Finance Business Partner')).toHaveCount(0);
+});
+
+test('says so when there is no profile, and can still sign out', async () => {
+  await page.evaluate(async (api) => {
+    const { session } = await chrome.storage.local.get('session');
+    const headers = { authorization: `Bearer ${(session as { accessToken: string }).accessToken}` };
+    const { profiles } = (await (await fetch(`${api}/profiles`, { headers })).json()) as {
+      profiles: { id: string }[];
+    };
+    await fetch(`${api}/profiles/${profiles[0]!.id}`, { method: 'DELETE', headers });
+  }, `http://localhost:${E2E_PORT}`);
+  await page.reload();
+  await expect(page.getByText('No profile yet')).toBeVisible();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
+});

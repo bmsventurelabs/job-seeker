@@ -3,5 +3,6 @@ export * from './auth';
 export * from './errors';
 export * from './health';
 export * from './jobs';
+export * from './listings';
 export * from './mastra';
 export * from './profiles';

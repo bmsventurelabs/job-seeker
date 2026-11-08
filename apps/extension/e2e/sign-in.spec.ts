@@ -41,8 +41,8 @@ test('signs in, calls the authenticated Mastra endpoint, stays signed in, signs 
   await page.getByRole('button', { name: 'Sign in with Google' }).click();
   await expect(page.getByText('e2e@example.com')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Call Mastra' }).click();
-  await expect(page.getByRole('status')).toHaveText(/^Mastra answered for [0-9a-f-]{36}$/);
+  const reply = await page.evaluate(() => chrome.runtime.sendMessage({ type: 'mastra.ping' }));
+  expect(reply).toMatchObject({ ok: true, data: { userId: expect.stringMatching(/^[0-9a-f-]{36}$/) } });
 
   // The panel holds no tokens: the session is the service worker's, in the extension's storage.
   await page.reload();

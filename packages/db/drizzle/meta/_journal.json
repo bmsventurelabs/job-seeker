@@ -15,6 +15,13 @@
       "when": 1794044067698,
       "tag": "0001_conscious_sauron",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794052618350,
+      "tag": "0002_thick_colossus",
+      "breakpoints": true
     }
   ]
 }

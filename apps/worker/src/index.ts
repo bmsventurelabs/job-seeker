@@ -5,6 +5,7 @@ import { flushSentry, sentryLogHooks, startSentry } from '@job-seeker/observabil
 import { createStorage } from '@job-seeker/storage';
 import { pino } from 'pino';
 import { loadEnv } from './env';
+import { BOARDS, SEARCH_TERMS } from './jobs/catalogue';
 import { startWorker, type Worker } from './worker';
 
 const env = loadEnv();
@@ -42,6 +43,13 @@ const worker = (running.worker = await startWorker({
   storage: env.storage && createStorage(env.storage),
   model: env.ANTHROPIC_API_KEY && { id: mastraModel('haiku'), apiKey: env.ANTHROPIC_API_KEY },
   embedder: env.OPENROUTER_API_KEY ? createEmbedder({ apiKey: env.OPENROUTER_API_KEY }) : undefined,
+  jobSources: {
+    jsearchKey: env.JSEARCH_API_KEY,
+    adzuna:
+      env.ADZUNA_APP_ID && env.ADZUNA_APP_KEY ? { appId: env.ADZUNA_APP_ID, appKey: env.ADZUNA_APP_KEY } : undefined,
+    boards: BOARDS,
+    terms: SEARCH_TERMS,
+  },
 }));
 if (stopping) await worker.stop(5_000);
 else logger.info({ version }, 'worker started');

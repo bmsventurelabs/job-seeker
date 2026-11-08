@@ -134,6 +134,8 @@ made:
 |---|---|
 | `ANTHROPIC_API_KEY` | console.anthropic.com → API keys |
 | `OPENROUTER_API_KEY` | openrouter.ai → Keys |
+| `JSEARCH_API_KEY` | rapidapi.com → JSearch → subscribe, then your app's key |
+| `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` | developer.adzuna.com → your application |
 | `GOOGLE_CLIENT_ID` / `_SECRET` | Google Cloud Console → Credentials → the Web client; add a secret, then disable the old one |
 | `AUTH_JWT_SECRET` | `openssl rand -base64 48`; signs everyone out |
 | `S3_*` | `garage key create`, `garage bucket allow`, then `garage key delete` the old one |

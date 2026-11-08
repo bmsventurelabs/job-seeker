@@ -1,6 +1,6 @@
 // Users and sessions from the auth module, then the app tables from the architecture plan's data model, which arrive
 // with the phases that use them. pg-boss and Mastra keep their own tables in the `pgboss` and `mastra` schemas.
-import type { CoreField, ParseStatus, ProfileData } from '@job-seeker/contracts';
+import type { CoreField, JobFeedbackAction, JobSource, JobTier, ParseStatus, ProfileData } from '@job-seeker/contracts';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -110,6 +110,81 @@ export const profiles = pgTable(
       .on(t.userId)
       .where(sql`${t.isActive}`),
   ],
+);
+
+/**
+ * A job from any source, shared by every user. Vectors of this size can't have an approximate index in pgvector, and
+ * don't need one: the rule filters leave a few thousand rows, which an exact sort handles.
+ */
+export const jobs = pgTable(
+  'jobs',
+  {
+    id: id(),
+    source: text('source').$type<JobSource>().notNull(),
+    externalId: text('external_id').notNull(),
+    url: text('url').notNull(),
+    applyUrl: text('apply_url').notNull(),
+    title: text('title').notNull(),
+    company: text('company').notNull(),
+    location: text('location').notNull(),
+    remote: boolean('remote').notNull(),
+    /** Rand a year; null when the source doesn't say, or says it in another currency. */
+    salaryMin: integer('salary_min'),
+    salaryMax: integer('salary_max'),
+    description: text('description').notNull(),
+    postedAt: timestamp('posted_at', { withTimezone: true }),
+    /** When a source last listed it: how a job that has closed drops out, as no source says so. */
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
+    /** Company + title + location, normalised: the same job from two sources is kept once. */
+    dedupeKey: text('dedupe_key').notNull(),
+    /** Null until embedded, and again when the job changes. */
+    embedding: vector('embedding', { dimensions: EMBEDDING_DIMENSIONS }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('jobs_source_external_id_idx').on(t.source, t.externalId),
+    index('jobs_dedupe_key_idx').on(t.dedupeKey),
+  ],
+);
+
+/** One row per profile per shortlisted job. */
+export const jobScores = pgTable(
+  'job_scores',
+  {
+    profileId: uuid('profile_id')
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    jobId: uuid('job_id')
+      .notNull()
+      .references(() => jobs.id, { onDelete: 'cascade' }),
+    /** What job-scorer said, before feedback. */
+    baseScore: integer('base_score').notNull(),
+    /** baseScore with feedback's nudge: what the person sees. */
+    score: integer('score').notNull(),
+    tier: text('tier').$type<JobTier>().notNull(),
+    reasons: jsonb('reasons').$type<string[]>().notNull(),
+    missingKeywords: jsonb('missing_keywords').$type<string[]>().notNull(),
+    /** Which version of the profile this scored: a score lasts until the profile or the job changes. */
+    profileHash: text('profile_hash').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.profileId, t.jobId] }), index('job_scores_job_id_idx').on(t.jobId)],
+);
+
+/** Saved / not for me; feeds the next ranking. */
+export const jobFeedback = pgTable(
+  'job_feedback',
+  {
+    profileId: uuid('profile_id')
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    jobId: uuid('job_id')
+      .notNull()
+      .references(() => jobs.id, { onDelete: 'cascade' }),
+    action: text('action').$type<JobFeedbackAction>().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.profileId, t.jobId] }), index('job_feedback_job_id_idx').on(t.jobId)],
 );
 
 /** A user's counts per day (South African time), which enforce the daily caps. */

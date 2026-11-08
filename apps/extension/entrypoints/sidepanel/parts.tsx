@@ -1,0 +1,100 @@
+// Small pieces both jobs screens use. The icons are the ones in docs/Job Seeker Extension UI.html.
+import type { ReactNode } from 'react';
+
+function Icon({ size, children }: { size: number; children: ReactNode }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {children}
+    </svg>
+  );
+}
+
+export const BackIcon = () => (
+  <Icon size={18}>
+    <path d="M19 12H5M11 6l-6 6 6 6" />
+  </Icon>
+);
+
+export const SaveIcon = () => (
+  <Icon size={16}>
+    <path d="M6 3h12v18l-6-4-6 4z" />
+  </Icon>
+);
+
+export const RefreshIcon = () => (
+  <Icon size={16}>
+    <path d="M20 11a8 8 0 1 0-2.3 5.7" />
+    <path d="M20 4v7h-7" />
+  </Icon>
+);
+
+export const OpenIcon = ({ size = 16 }: { size?: number }) => (
+  <Icon size={size}>
+    <path d="M14 4h6v6M20 4l-9 9" />
+    <path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+  </Icon>
+);
+
+export const Logo = () => (
+  <div className="logo">
+    <Icon size={16}>
+      <rect x="3" y="7" width="18" height="13" rx="2" />
+      <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+      <path d="M3 13h18" />
+    </Icon>
+  </div>
+);
+
+export function AppHeader({ children }: { children?: ReactNode }) {
+  return (
+    <header className="bar">
+      <div className="brand">
+        <Logo />
+        <span className="wordmark">Job Seeker</span>
+      </div>
+      {children}
+    </header>
+  );
+}
+
+export function AccountRow({ email, onSignOut }: { email: string; onSignOut(): void }) {
+  return (
+    <footer className="account">
+      <span className="account-email">{email}</span>
+      <button className="quiet" onClick={onSignOut}>
+        Sign out
+      </button>
+    </footer>
+  );
+}
+
+interface NoticeProps {
+  title?: string;
+  children: ReactNode;
+  action?: { label: string; run(): void };
+}
+
+/** Loading, empty and failed states. */
+export function Notice({ title, children, action }: NoticeProps) {
+  return (
+    <div className="notice" role="status">
+      {title && <strong>{title}</strong>}
+      <span>{children}</span>
+      {action && (
+        <button className="secondary" onClick={action.run}>
+          {action.label}
+        </button>
+      )}
+    </div>
+  );
+}

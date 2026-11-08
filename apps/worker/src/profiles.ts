@@ -15,10 +15,10 @@ const TRY_AGAIN = 'Something went wrong reading this CV. Please try again.';
  * and the response (the profile), database errors carry their parameters, and logs go to Sentry. So: the kind and
  * status, never the message or the object.
  */
-export function safeError(err: unknown): Error {
+export function safeError(err: unknown, job = 'cv.parse'): Error {
   const name = err instanceof Error ? err.name : typeof err;
   const status = (err as { statusCode?: unknown } | null)?.statusCode;
-  return new Error(`cv.parse failed: ${name}${typeof status === 'number' ? ` (HTTP ${status})` : ''}`);
+  return new Error(`${job} failed: ${name}${typeof status === 'number' ? ` (HTTP ${status})` : ''}`);
 }
 
 export interface ParseJobDeps {

@@ -8,6 +8,10 @@ export const QUEUE_OPTIONS: Partial<Record<JobName, BossQueueOptions>> = {
   // These call outside services: a little time between tries gets past a brief outage or a rate limit.
   'cv.parse': { retryLimit: 2, retryDelay: 30, retryBackoff: true },
   'profile.embed': { retryLimit: 4, retryDelay: 30, retryBackoff: true },
+  // Many pages from many sources, then the embeddings: longer than the default 15 minutes.
+  'jobs.ingest': { retryLimit: 1, retryDelay: 300, expireInSeconds: 3_600 },
+  // A retry scores only what the last try didn't.
+  'jobs.rank': { retryLimit: 2, retryDelay: 60, retryBackoff: true, expireInSeconds: 1_800 },
 };
 
 /** Which attempt a handler is running (0 = first), and whether it is the last one pg-boss will make. */

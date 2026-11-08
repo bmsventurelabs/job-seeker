@@ -5,6 +5,7 @@ import { createDatabase, ping } from '@job-seeker/db';
 import { createTestDatabase } from '@job-seeker/db/testing';
 import { pino } from 'pino';
 import { createApp } from './app';
+import { seedJobs } from './e2e-seed';
 import { createMastra } from './mastra';
 import { mastraRoutes } from './mastra/routes';
 
@@ -13,6 +14,7 @@ const publicUrl = `http://localhost:${port}`;
 const testDb = await createTestDatabase();
 const database = createDatabase(testDb.url, { max: 3 });
 const ai = createMastra(testDb.url);
+await seedJobs(database.db);
 
 const server = createApp({
   logger: pino({ level: 'warn' }),
@@ -28,6 +30,8 @@ const server = createApp({
       identify: async () => ({ sub: 'e2e', email: 'e2e@example.com', emailVerified: true, name: 'E2E' }),
     },
   },
+  profiles: { db: database.db, sendJob: async () => null },
+  jobs: { db: database.db },
   mastra: await mastraRoutes(ai.mastra),
 }).listen(port);
 

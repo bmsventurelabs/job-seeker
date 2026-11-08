@@ -72,6 +72,7 @@ if (!stopping) {
     },
     mastra,
     profiles: { db: database.db, storage, sendJob: queue.send },
+    jobs: { db: database.db },
   }).listen(env.PORT, () => {
     logger.info({ port: env.PORT, version, publicUrl: env.PUBLIC_URL, google: !!google }, 'api listening');
   }));

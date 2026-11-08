@@ -1,0 +1,139 @@
+// For apps/extension's end-to-end test only, like e2e-server.ts: a person with a profile and a ranked list, as the
+// worker would have left them. Ranking itself is tested in apps/worker.
+import { EMPTY_PROFILE_DATA, type JobSource, type JobTier } from '@job-seeker/contracts';
+import { tierFor } from '@job-seeker/core';
+import { type Db, schema } from '@job-seeker/db';
+
+const { jobs, jobScores, oauthAccounts, profiles, users } = schema;
+
+const DAY_MS = 86_400_000;
+
+interface SeedJob {
+  source: JobSource;
+  title: string;
+  company: string;
+  location: string;
+  remote: boolean;
+  score: number;
+  reasons: string[];
+  missingKeywords: string[];
+  description: string;
+  ageDays: number | null;
+}
+
+const NAMED: SeedJob[] = [
+  {
+    source: 'greenhouse',
+    title: 'Financial Accountant',
+    company: 'Kitebird Labs',
+    location: 'Remote',
+    remote: true,
+    score: 86,
+    reasons: ['Eight years of month-end close match this role', 'IFRS reporting is your main experience'],
+    missingKeywords: ['NetSuite', 'SaaS revenue recognition'],
+    description: 'Own the month-end close.\nReport under IFRS.\nWork with a small, fully remote finance team.',
+    ageDays: 2,
+  },
+  {
+    source: 'lever',
+    title: 'Senior Finance Business Partner',
+    company: 'Lumen Health',
+    location: 'Cape Town',
+    remote: true,
+    score: 79,
+    reasons: ['Business partnering experience fits', 'Salary is in your range'],
+    missingKeywords: [],
+    description: 'Partner with clinical teams on budgets and forecasts.',
+    ageDays: 1,
+  },
+  {
+    source: 'jsearch',
+    title: 'Management Accountant, Group Reporting and Consolidations for Southern Africa',
+    company: 'Northwind Data and Logistics Holdings (Pty) Ltd',
+    location: 'Sandton, Johannesburg, Gauteng',
+    remote: false,
+    score: 64,
+    reasons: ['Asks for consolidations, which your CV only touches on'],
+    missingKeywords: ['Consolidations', 'Power BI'],
+    description: 'Prepare the group’s monthly management accounts.',
+    ageDays: 4,
+  },
+  {
+    source: 'adzuna',
+    title: 'Bookkeeper',
+    company: 'Bluegum Retail',
+    location: 'Durban',
+    remote: false,
+    score: 52,
+    reasons: ['More junior than your experience'],
+    missingKeywords: ['Sage'],
+    description: '',
+    ageDays: 0,
+  },
+  {
+    source: 'ashby',
+    title: 'Payroll Administrator',
+    company: 'Orbit Freight',
+    location: 'Pretoria',
+    remote: false,
+    score: 28,
+    reasons: ['Payroll is a small part of your experience'],
+    missingKeywords: [],
+    description: 'Run monthly payroll.',
+    ageDays: null,
+  },
+];
+
+/** Enough of them to need a second page. */
+const FILLER: SeedJob[] = Array.from({ length: 50 }, (_, i) => ({
+  source: 'lever',
+  title: `Clerk ${i + 1}`,
+  company: 'Filler Ltd',
+  location: 'Bloemfontein',
+  remote: false,
+  score: 20,
+  reasons: ['Not close to your experience'],
+  missingKeywords: [],
+  description: 'Filing.',
+  ageDays: 3,
+}));
+
+export async function seedJobs(db: Db): Promise<void> {
+  const [user] = await db.insert(users).values({ email: 'e2e@example.com', name: 'E2E' }).returning();
+  await db.insert(oauthAccounts).values({ provider: 'google', providerUserId: 'e2e', userId: user!.id });
+  const [profile] = await db
+    .insert(profiles)
+    .values({ userId: user!.id, name: 'Accountant', isActive: true, data: EMPTY_PROFILE_DATA, missing: [] })
+    .returning();
+
+  const now = Date.now();
+  for (const [i, job] of [...NAMED, ...FILLER].entries()) {
+    const [row] = await db
+      .insert(jobs)
+      .values({
+        source: job.source,
+        externalId: `e2e-${i}`,
+        url: `https://jobs.example.com/${i}`,
+        applyUrl: `https://jobs.example.com/${i}/apply`,
+        title: job.title,
+        company: job.company,
+        location: job.location,
+        remote: job.remote,
+        description: job.description,
+        postedAt: job.ageDays === null ? null : new Date(now - job.ageDays * DAY_MS),
+        dedupeKey: `e2e-${i}`,
+      })
+      .returning();
+    const tier: JobTier = tierFor(job.score);
+    await db.insert(jobScores).values({
+      profileId: profile!.id,
+      jobId: row!.id,
+      baseScore: job.score,
+      score: job.score,
+      tier,
+      reasons: job.reasons,
+      missingKeywords: job.missingKeywords,
+      profileHash: 'e2e',
+    });
+  }
+}

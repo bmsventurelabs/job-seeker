@@ -18,6 +18,10 @@ const Env = z.object({
   ANTHROPIC_API_KEY: z.string().min(1).optional(),
   // Vectors for matching. Without it, profiles parse and save but aren't embedded.
   OPENROUTER_API_KEY: z.string().min(1).optional(),
+  // Job sources. Each is off without its key; the public company boards need none.
+  JSEARCH_API_KEY: z.string().min(1).optional(),
+  ADZUNA_APP_ID: z.string().min(1).optional(),
+  ADZUNA_APP_KEY: z.string().min(1).optional(),
 });
 export type Env = z.infer<typeof Env> & {
   /** The bucket, when S3_ENDPOINT is set (all S3_* variables are then required). */

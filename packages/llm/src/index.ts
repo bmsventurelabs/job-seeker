@@ -2,6 +2,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 
 export * from './cv-parser';
+export * from './job-scorer';
 
 // Haiku for parsing, scoring and form filling; Sonnet for cover letters, tailored CVs and follow-ups.
 export const MODELS = {
