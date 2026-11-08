@@ -2,7 +2,7 @@
 
 A Chrome extension for South African job seekers, backed by one server on xneelo Cloud. The design is in
 `docs/Job Seeker — Architecture Plan.md`, next to this repo's folder, and the screens in
-`docs/Job Seeker Extension UI.html`. Built so far: the foundations, the backend of Phase 1 (profiles), and Phase 2 (jobs and ranking) with its list and detail screens. The other screens come later.
+`docs/Job Seeker Extension UI.html`. Built so far: the foundations, Phase 1 (profiles) and Phase 2 (jobs and ranking), with their screens. The tracker and settings screens come in Phase 4.
 
 ## Layout
 
@@ -58,8 +58,8 @@ Click the toolbar icon to open the side panel.
 pnpm ci:local
 ```
 
-The end-to-end test runs the built extension in Chromium against the real api, Postgres and Mastra, with only
-Google's page stood in. Once, `pnpm --filter @job-seeker/extension exec playwright install chromium`; then:
+The end-to-end test runs the built extension in Chromium against the real api, Postgres, Mastra and local bucket,
+with Google's page and the worker's CV reader stood in. Once, `pnpm --filter @job-seeker/extension exec playwright install chromium`; then:
 
 ```bash
 pnpm --filter @job-seeker/extension e2e
@@ -75,7 +75,7 @@ pnpm --filter @job-seeker/extension e2e
 
 ## Trying the CV parser
 
-There are no profile screens yet, so this is how to run the plan's Phase 1 test (5 real CVs, every core field right). It needs `ANTHROPIC_API_KEY` in `apps/worker/.env`, stores nothing, and prints the person's details to the terminal.
+The quickest way to run the plan's Phase 1 test (5 real CVs, every core field right), without the extension. It needs `ANTHROPIC_API_KEY` in `apps/worker/.env`, stores nothing, and prints the person's details to the terminal.
 
 ```bash
 pnpm --filter @job-seeker/worker try-cv /path/to/cv.pdf
@@ -83,7 +83,7 @@ pnpm --filter @job-seeker/worker try-cv /path/to/cv.pdf
 
 ## Trying the ranking
 
-The jobs screens need a profile and there are no profile screens yet, so this is how to run the plan's Phase 2 test (your own top 10 look right to you). It needs `ANTHROPIC_API_KEY` and `OPENROUTER_API_KEY` in `apps/worker/.env`, and Postgres running with the migrations applied. `JSEARCH_API_KEY` and `ADZUNA_APP_ID` + `ADZUNA_APP_KEY` add the South African listings; without them it has only the public company boards, which are mostly remote tech jobs. It fetches jobs into the local database, ranks them for the CV as a throwaway user deleted at the end, and prints the top 10.
+The quickest way to run the plan's Phase 2 test (your own top 10 look right to you), without the extension and the worker. It needs `ANTHROPIC_API_KEY` and `OPENROUTER_API_KEY` in `apps/worker/.env`, and Postgres running with the migrations applied. `JSEARCH_API_KEY` and `ADZUNA_APP_ID` + `ADZUNA_APP_KEY` add the South African listings; without them it has only the public company boards, which are mostly remote tech jobs. It fetches jobs into the local database, ranks them for the CV as a throwaway user deleted at the end, and prints the top 10.
 
 ```bash
 pnpm --filter @job-seeker/worker try-jobs /path/to/cv.pdf

@@ -1,10 +1,11 @@
-// The side panel: sign in, then the jobs screens for the active profile. Profile, tracker and settings screens from
-// docs/Job Seeker Extension UI.html aren't built yet, so until then the account row stands in for Settings.
+// The side panel: sign in, then the jobs and profile screens. The tracker and settings screens from
+// docs/Job Seeker Extension UI.html come in Phase 4; until then the account row stands in for Settings.
 import type { MeResponse, Profile } from '@job-seeker/contracts';
 import { useCallback, useEffect, useState } from 'react';
 import { ask } from '@/lib/ask';
 import { JobsScreen } from './JobsScreen';
-import { AccountRow, AppHeader, Logo, Notice } from './parts';
+import { AccountRow, AppHeader, BottomNav, Logo, Notice, type Tab } from './parts';
+import { ProfilesScreen } from './ProfilesScreen';
 
 export function App() {
   const [user, setUser] = useState<MeResponse | null | undefined>(undefined);
@@ -61,6 +62,8 @@ interface SignedInProps {
 function SignedIn({ email, onSignOut, onSignedOut }: SignedInProps) {
   const [profiles, setProfiles] = useState<Profile[] | undefined>(undefined);
   const [error, setError] = useState('');
+  // Set on the first load: jobs when there is a profile to rank them against, profiles when there isn't.
+  const [tab, setTab] = useState<Tab | null>(null);
 
   const load = useCallback(
     () =>
@@ -68,6 +71,7 @@ function SignedIn({ email, onSignOut, onSignedOut }: SignedInProps) {
         if (reply.ok) {
           setError('');
           setProfiles(reply.data.profiles);
+          setTab((shown) => shown ?? (reply.data.profiles.length ? 'jobs' : 'profiles'));
         } else if (reply.code === 'signed_out') onSignedOut();
         else setError(reply.message);
       }),
@@ -77,33 +81,46 @@ function SignedIn({ email, onSignOut, onSignedOut }: SignedInProps) {
   useEffect(() => {
     void load();
   }, [load]);
+  const footer = (
+    <>
+      <AccountRow email={email} onSignOut={onSignOut} />
+      <BottomNav tab={tab ?? 'jobs'} onTab={setTab} />
+    </>
+  );
 
-  const active = profiles?.find((profile) => profile.isActive) ?? profiles?.[0];
-  if (active) {
+  if (!profiles || !tab) {
     return (
-      <JobsScreen
-        key={active.id}
-        profile={active}
-        account={<AccountRow email={email} onSignOut={onSignOut} />}
-        onSignedOut={onSignedOut}
-      />
+      <div className="screen">
+        <AppHeader />
+        <main className="content">
+          {error ? (
+            <Notice action={{ label: 'Try again', run: () => void load() }}>{error}</Notice>
+          ) : (
+            <Notice>Loading…</Notice>
+          )}
+        </main>
+        {footer}
+      </div>
     );
+  }
+
+  if (tab === 'profiles') {
+    return <ProfilesScreen profiles={profiles} reload={load} footer={footer} onSignedOut={onSignedOut} />;
+  }
+
+  const active = profiles.find((profile) => profile.isActive) ?? profiles[0];
+  if (active) {
+    return <JobsScreen key={active.id} profile={active} footer={footer} onSignedOut={onSignedOut} />;
   }
   return (
     <div className="screen">
       <AppHeader />
       <main className="content">
-        {error ? (
-          <Notice action={{ label: 'Try again', run: () => void load() }}>{error}</Notice>
-        ) : profiles ? (
-          <Notice title="No profile yet">
-            Jobs are ranked against your profile, so they’ll show here once you have one.
-          </Notice>
-        ) : (
-          <Notice>Loading…</Notice>
-        )}
+        <Notice title="No profile yet" action={{ label: 'Add a profile', run: () => setTab('profiles') }}>
+          Jobs are ranked against your profile, so they’ll show here once you have one.
+        </Notice>
       </main>
-      <AccountRow email={email} onSignOut={onSignOut} />
+      {footer}
     </div>
   );
 }

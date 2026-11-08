@@ -35,6 +35,7 @@ describe.skipIf(!available)('profiles (Postgres)', () => {
     delete: async (key) => void objects.delete(key),
     deletePrefix: async () => 0,
     ensureBucket: async () => {},
+    allowBrowserUploads: async () => {},
   } satisfies Storage;
 
   beforeAll(async () => {

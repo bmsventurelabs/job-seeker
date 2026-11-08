@@ -52,6 +52,13 @@ const queue = (open.queue = await startQueue(env.DATABASE_URL, {
 const storage = env.storage && createStorage(env.storage);
 // Locally the MinIO bucket has to be made; production's is made by deploy/garage-init.sh.
 if (storage && env.NODE_ENV === 'development') await storage.ensureBucket();
+// The extension uploads CVs straight to the bucket, which has to allow it (MinIO allows any site, Garage none).
+// Set on every start, so it follows EXTENSION_IDS. A failure leaves uploads broken, not the api.
+if (storage && env.NODE_ENV === 'production') {
+  await storage
+    .allowBrowserUploads(env.EXTENSION_IDS.map((id) => `chrome-extension://${id}`))
+    .catch((err: unknown) => logger.error({ err }, 'bucket CORS not set: CV uploads from the extension will fail'));
+}
 
 const google =
   env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET

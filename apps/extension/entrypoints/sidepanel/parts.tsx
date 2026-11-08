@@ -1,4 +1,4 @@
-// Small pieces both jobs screens use. The icons are the ones in docs/Job Seeker Extension UI.html.
+// Small pieces the screens share. The icons are the ones in docs/Job Seeker Extension UI.html.
 import type { ReactNode } from 'react';
 
 function Icon({ size, children }: { size: number; children: ReactNode }) {
@@ -44,6 +44,73 @@ export const OpenIcon = ({ size = 16 }: { size?: number }) => (
     <path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
   </Icon>
 );
+
+export const UploadIcon = () => (
+  <Icon size={20}>
+    <path d="M12 16V4M7 9l5-5 5 5" />
+    <path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
+  </Icon>
+);
+
+export const LinkIcon = () => (
+  <Icon size={20}>
+    <path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1" />
+    <path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" />
+  </Icon>
+);
+
+export const PasteIcon = () => (
+  <Icon size={20}>
+    <rect x="6" y="4" width="12" height="17" rx="2" />
+    <path d="M9 4V3h6v1" />
+    <path d="M9 10h6M9 14h6" />
+  </Icon>
+);
+
+export const SparkleIcon = ({ size = 16 }: { size?: number }) => (
+  <Icon size={size}>
+    <path d="M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z" />
+  </Icon>
+);
+
+export const AlertIcon = () => (
+  <Icon size={16}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 8v5M12 16h.01" />
+  </Icon>
+);
+
+const JobsIcon = () => (
+  <Icon size={20}>
+    <circle cx="11" cy="11" r="7" />
+    <path d="m20 20-3.5-3.5" />
+  </Icon>
+);
+
+const ProfilesIcon = () => (
+  <Icon size={20}>
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4 21a8 8 0 0 1 16 0" />
+  </Icon>
+);
+
+export type Tab = 'jobs' | 'profiles';
+
+/** The mock-up's bottom bar, with the two screens that exist so far. */
+export function BottomNav({ tab, onTab }: { tab: Tab; onTab(tab: Tab): void }) {
+  return (
+    <nav className="bottom-nav" aria-label="Main">
+      <button aria-current={tab === 'jobs' ? 'page' : undefined} onClick={() => onTab('jobs')}>
+        <JobsIcon />
+        Jobs
+      </button>
+      <button aria-current={tab === 'profiles' ? 'page' : undefined} onClick={() => onTab('profiles')}>
+        <ProfilesIcon />
+        Profiles
+      </button>
+    </nav>
+  );
+}
 
 export const Logo = () => (
   <div className="logo">

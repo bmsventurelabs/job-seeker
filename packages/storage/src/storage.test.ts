@@ -37,3 +37,40 @@ describe.skipIf(!reachable)('storage (MinIO)', () => {
     expect(await storage.get(key)).toBeNull();
   });
 });
+
+// MinIO doesn't implement bucket CORS, so this checks the request Garage gets.
+describe('allowBrowserUploads', () => {
+  it('sets one rule: PUT with a content type, from the given origins only', async () => {
+    const { createServer } = await import('node:http');
+    const seen: { method?: string; url?: string; body: string } = { body: '' };
+    const server = createServer((req, res) => {
+      seen.method = req.method;
+      seen.url = req.url;
+      req.on('data', (chunk: Buffer) => (seen.body += chunk.toString()));
+      req.on('end', () => res.writeHead(200).end());
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as { port: number };
+    try {
+      const storage = createStorage({
+        S3_ENDPOINT: `http://127.0.0.1:${port}`,
+        S3_REGION: 'garage',
+        S3_BUCKET: 'jobseeker-files',
+        S3_ACCESS_KEY_ID: 'key',
+        S3_SECRET_ACCESS_KEY: 'secret',
+        S3_FORCE_PATH_STYLE: true,
+      });
+      await storage.allowBrowserUploads(['chrome-extension://abc']);
+    } finally {
+      server.close();
+    }
+    expect(seen.method).toBe('PUT');
+    expect(seen.url).toBe('/jobseeker-files/?cors=');
+    const rules = seen.body.match(/<CORSRule>/g) ?? [];
+    expect(rules).toHaveLength(1);
+    expect(seen.body).toContain('<AllowedOrigin>chrome-extension://abc</AllowedOrigin>');
+    expect(seen.body).toContain('<AllowedMethod>PUT</AllowedMethod>');
+    expect(seen.body).not.toContain('<AllowedMethod>GET</AllowedMethod>');
+    expect(seen.body).toContain('<AllowedHeader>content-type</AllowedHeader>');
+  });
+});

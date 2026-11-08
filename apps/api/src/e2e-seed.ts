@@ -1,8 +1,10 @@
 // For apps/extension's end-to-end test only, like e2e-server.ts: a person with a profile and a ranked list, as the
-// worker would have left them. Ranking itself is tested in apps/worker.
-import { EMPTY_PROFILE_DATA, type JobSource, type JobTier } from '@job-seeker/contracts';
-import { tierFor } from '@job-seeker/core';
+// worker would have left them, and a stand-in for the worker's CV reader. Both are tested in apps/worker.
+import { EMPTY_PROFILE_DATA, type JobSource, type JobTier, type ProfileData } from '@job-seeker/contracts';
+import { missingFields, tierFor } from '@job-seeker/core';
 import { type Db, schema } from '@job-seeker/db';
+import type { Storage } from '@job-seeker/storage';
+import { eq } from 'drizzle-orm';
 
 const { jobs, jobScores, oauthAccounts, profiles, users } = schema;
 
@@ -136,4 +138,49 @@ export async function seedJobs(db: Db): Promise<void> {
       profileHash: 'e2e',
     });
   }
+}
+
+/** What the stand-in CV reader "finds": phone, education and salary are left for the person. */
+export const STAND_IN_CV: ProfileData = {
+  basics: {
+    fullName: 'Thandi Mokoena',
+    email: 'thandi@example.com',
+    phone: null,
+    location: 'Durban',
+    linkedinUrl: null,
+    websiteUrl: null,
+    summary: 'Bookkeeper for small retailers.',
+  },
+  roles: ['Bookkeeper'],
+  skills: ['Sage', 'Excel', 'Payroll'],
+  experience: [
+    {
+      title: 'Bookkeeper',
+      company: 'Bluegum Retail',
+      location: 'Durban',
+      startDate: '2019',
+      endDate: null,
+      description: 'Kept the books for four shops.',
+    },
+  ],
+  education: [],
+  preferences: { expectedSalary: null, noticePeriod: '1 month', allowedToWorkIn: ['South Africa'] },
+};
+
+/**
+ * Stands in for the worker's parse-cv (tested in apps/worker): the CV must have reached the bucket, and a file
+ * named "unreadable…" fails as an empty PDF would.
+ */
+export async function standInParse(db: Db, storage: Storage, profileId: string): Promise<void> {
+  const [row] = await db.select().from(profiles).where(eq(profiles.id, profileId));
+  if (!row) return;
+  const fail = (parseError: string) =>
+    db.update(profiles).set({ parseStatus: 'failed', parseError }).where(eq(profiles.id, profileId));
+  const file = row.cvFilePath ? await storage.get(row.cvFilePath) : null;
+  if (!file?.length) return void (await fail('The upload never reached the bucket.'));
+  if (row.cvFileName?.startsWith('unreadable')) return void (await fail('This file has no text in it.'));
+  await db
+    .update(profiles)
+    .set({ data: STAND_IN_CV, missing: missingFields(STAND_IN_CV), parseStatus: 'ready', parseError: null })
+    .where(eq(profiles.id, profileId));
 }

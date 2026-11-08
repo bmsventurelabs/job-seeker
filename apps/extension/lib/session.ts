@@ -1,16 +1,18 @@
 // Sign-in and every api call. Runs only in the service worker, which can be stopped at any moment, so the session
 // lives in storage and nothing here relies on staying in memory.
 import {
+  CvUploadResponse,
   type ErrorResponse,
   JobDetail,
   JobList,
   MeResponse,
   PingResult,
+  Profile,
   ProfileList,
   TokenResponse,
 } from '@job-seeker/contracts';
 import { z } from 'zod';
-import type { ErrorCode, Inputs, JobRef } from './messages';
+import type { ErrorCode, Inputs, JobRef, ProfileRef } from './messages';
 import { makePkce } from './pkce';
 
 export class SessionError extends Error {
@@ -123,7 +125,25 @@ export function createSession({ apiUrl, extensionId, storage, launchWebAuthFlow,
     return schema.parse(await res.json());
   }
 
+  /** A change; the answer is parsed when a schema is given. */
+  async function send<S extends z.ZodType>(
+    method: string,
+    path: string,
+    body?: unknown,
+    schema?: S,
+  ): Promise<z.output<S> | undefined> {
+    const res = await authed(
+      path,
+      body === undefined
+        ? { method }
+        : { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) },
+    );
+    if (!res.ok) throw await failure(res);
+    return schema ? schema.parse(await res.json()) : undefined;
+  }
+
   const me = () => read('/me', MeResponse);
+  const profilePath = ({ profileId }: ProfileRef) => `/profiles/${encodeURIComponent(profileId)}`;
   const jobPath = ({ profileId, jobId }: JobRef) =>
     `/profiles/${encodeURIComponent(profileId)}/jobs/${encodeURIComponent(jobId)}`;
 
@@ -179,6 +199,30 @@ export function createSession({ apiUrl, extensionId, storage, launchWebAuthFlow,
     },
 
     profiles: () => read('/profiles', ProfileList),
+
+    getProfile: (ref: ProfileRef): Promise<Profile> => read(profilePath(ref), Profile),
+
+    createProfile: async ({ name }: Inputs['profiles.create']): Promise<Profile> =>
+      (await send('POST', '/profiles', { name }, Profile))!,
+
+    updateProfile: async ({ data, ...ref }: Inputs['profiles.update']): Promise<Profile> =>
+      (await send('PATCH', profilePath(ref), { data }, Profile))!,
+
+    activateProfile: async (ref: ProfileRef): Promise<Profile> =>
+      (await send('POST', `${profilePath(ref)}/activate`, {}, Profile))!,
+
+    deleteProfile: async (ref: ProfileRef): Promise<void> => {
+      await send('DELETE', profilePath(ref));
+    },
+
+    cvUploadUrl: async ({ fileName, size, ...ref }: Inputs['profiles.cvUploadUrl']): Promise<CvUploadResponse> =>
+      (await send('POST', `${profilePath(ref)}/cv`, { fileName, size }, CvUploadResponse))!,
+
+    cvUploaded: async ({ fileName, ...ref }: Inputs['profiles.cvUploaded']): Promise<Profile> =>
+      (await send('POST', `${profilePath(ref)}/cv/uploaded`, { fileName }, Profile))!,
+
+    cvText: async ({ text, ...ref }: Inputs['profiles.cvText']): Promise<Profile> =>
+      (await send('POST', `${profilePath(ref)}/cv/text`, { text }, Profile))!,
 
     listJobs({ profileId, filter, limit, offset }: Inputs['jobs.list']): Promise<JobList> {
       const query = new URLSearchParams({ filter, limit: String(limit), offset: String(offset) });

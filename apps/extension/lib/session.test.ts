@@ -191,4 +191,87 @@ describe('session', () => {
       });
     });
   });
+
+  describe('profiles', () => {
+    const ID = '33333333-3333-4333-8333-333333333333';
+    const profile = {
+      id: ID,
+      name: 'Accountant',
+      isActive: true,
+      data: {
+        basics: {
+          fullName: null,
+          email: null,
+          phone: null,
+          location: null,
+          linkedinUrl: null,
+          websiteUrl: null,
+          summary: null,
+        },
+        roles: [],
+        skills: [],
+        experience: [],
+        education: [],
+        preferences: { expectedSalary: null, noticePeriod: null, allowedToWorkIn: [] },
+      },
+      missing: [],
+      cvFileName: null,
+      parseStatus: 'none',
+      parseError: null,
+      embedded: false,
+      createdAt: '2026-11-08T05:00:00.000Z',
+      updatedAt: '2026-11-08T05:00:00.000Z',
+    };
+
+    function recording() {
+      const seen: { path: string; method?: string; body?: unknown }[] = [];
+      const setupResult = setup((path, init) => {
+        if (!path.startsWith('/profiles')) return api(path, init);
+        seen.push({ path, method: init.method, body: init.body ? JSON.parse(init.body as string) : undefined });
+        if (init.method === 'DELETE') return new Response(null, { status: 204 });
+        if (path.endsWith('/cv'))
+          return json({ url: 'http://bucket.test/cv', contentType: 'application/octet-stream' });
+        if (path.endsWith('/cv/text') && seen.length > 1)
+          return json({ error: { code: 'conflict', message: 'This profile is still being read from its CV' } }, 409);
+        return json({ ...profile, parseStatus: path.includes('/cv') ? 'pending' : 'none' });
+      });
+      return { ...setupResult, seen };
+    }
+
+    it('makes, changes, activates and deletes a profile with the right calls', async () => {
+      const { session, seen } = recording();
+      await session.signIn();
+      await session.createProfile({ name: 'Accountant' });
+      await session.updateProfile({ profileId: ID, data: profile.data });
+      await session.activateProfile({ profileId: ID });
+      await session.deleteProfile({ profileId: ID });
+      expect(seen).toEqual([
+        { path: '/profiles', method: 'POST', body: { name: 'Accountant' } },
+        { path: `/profiles/${ID}`, method: 'PATCH', body: { data: profile.data } },
+        { path: `/profiles/${ID}/activate`, method: 'POST', body: {} },
+        { path: `/profiles/${ID}`, method: 'DELETE', body: undefined },
+      ]);
+    });
+
+    it('gets an upload URL, then says the file arrived', async () => {
+      const { session, seen } = recording();
+      await session.signIn();
+      const upload = await session.cvUploadUrl({ profileId: ID, fileName: 'cv.pdf', size: 1234 });
+      expect(upload.url).toBe('http://bucket.test/cv');
+      expect((await session.cvUploaded({ profileId: ID, fileName: 'cv.pdf' })).parseStatus).toBe('pending');
+      expect(seen.map(({ path, body }) => [path, body])).toEqual([
+        [`/profiles/${ID}/cv`, { fileName: 'cv.pdf', size: 1234 }],
+        [`/profiles/${ID}/cv/uploaded`, { fileName: 'cv.pdf' }],
+      ]);
+    });
+
+    it("sends pasted text, and passes on the api's message when it can't be taken", async () => {
+      const { session } = recording();
+      await session.signIn();
+      expect((await session.cvText({ profileId: ID, text: 'My CV' })).parseStatus).toBe('pending');
+      await expect(session.cvText({ profileId: ID, text: 'My CV' })).rejects.toMatchObject({
+        message: 'This profile is still being read from its CV',
+      });
+    });
+  });
 });

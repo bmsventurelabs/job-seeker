@@ -1,10 +1,13 @@
 import type {
+  CvUploadResponse,
   JobDetail,
   JobFeedbackAction,
   JobList,
   JobListQuery,
   MeResponse,
   PingResult,
+  Profile,
+  ProfileData,
   ProfileList,
 } from '@job-seeker/contracts';
 
@@ -15,18 +18,38 @@ export interface Requests {
   'session.signOut': null;
   'mastra.ping': PingResult;
   'profiles.list': ProfileList;
+  'profiles.get': Profile;
+  'profiles.create': Profile;
+  'profiles.update': Profile;
+  'profiles.activate': Profile;
+  'profiles.delete': null;
+  'profiles.cvUploadUrl': CvUploadResponse;
+  'profiles.cvUploaded': Profile;
+  'profiles.cvText': Profile;
   'jobs.list': JobList;
   'jobs.get': JobDetail;
   'jobs.setFeedback': null;
 }
 export type RequestType = keyof Requests;
 
+export interface ProfileRef {
+  profileId: string;
+}
 export interface JobRef {
   profileId: string;
   jobId: string;
 }
 /** What a request carries, for those that carry anything. */
 export interface Inputs {
+  'profiles.get': ProfileRef;
+  'profiles.create': { name: string };
+  'profiles.update': ProfileRef & { data: ProfileData };
+  'profiles.activate': ProfileRef;
+  'profiles.delete': ProfileRef;
+  /** The panel PUTs the file itself: a File can't be sent to the service worker. The URL carries no token. */
+  'profiles.cvUploadUrl': ProfileRef & { fileName: string; size: number };
+  'profiles.cvUploaded': ProfileRef & { fileName: string };
+  'profiles.cvText': ProfileRef & { text: string };
   'jobs.list': JobListQuery & { profileId: string };
   'jobs.get': JobRef;
   /** A null action takes the feedback back. */

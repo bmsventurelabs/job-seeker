@@ -1,11 +1,12 @@
-// For apps/extension's end-to-end test only (never bundled: tsdown.config.ts doesn't list it): the real api, Postgres
-// and Mastra on a throwaway database, with only Google's page stood in. "Google" sends the browser straight back to
-// the callback.
+// For apps/extension's end-to-end test only (never bundled: tsdown.config.ts doesn't list it): the real api, Postgres,
+// Mastra and local bucket on a throwaway database, with Google's page and the worker's CV reader stood in. "Google"
+// sends the browser straight back to the callback.
 import { createDatabase, ping } from '@job-seeker/db';
 import { createTestDatabase } from '@job-seeker/db/testing';
+import { createStorage } from '@job-seeker/storage';
 import { pino } from 'pino';
 import { createApp } from './app';
-import { seedJobs } from './e2e-seed';
+import { seedJobs, standInParse } from './e2e-seed';
 import { createMastra } from './mastra';
 import { mastraRoutes } from './mastra/routes';
 
@@ -15,6 +16,17 @@ const testDb = await createTestDatabase();
 const database = createDatabase(testDb.url, { max: 3 });
 const ai = createMastra(testDb.url);
 await seedJobs(database.db);
+// The local MinIO (docker-compose.yml), which lets any site upload as Garage does once the api has set it up.
+const storage = createStorage({
+  S3_ENDPOINT: process.env.TEST_S3_ENDPOINT ?? 'http://localhost:59010',
+  S3_REGION: 'auto',
+  S3_BUCKET: 'jobseeker-e2e',
+  S3_ACCESS_KEY_ID: 'jobseeker',
+  S3_SECRET_ACCESS_KEY: 'jobseeker-dev-secret',
+  S3_FORCE_PATH_STYLE: true,
+});
+await storage.ensureBucket();
+const parses = new Set<Promise<void>>();
 
 const server = createApp({
   logger: pino({ level: 'warn' }),
@@ -30,13 +42,28 @@ const server = createApp({
       identify: async () => ({ sub: 'e2e', email: 'e2e@example.com', emailVerified: true, name: 'E2E' }),
     },
   },
-  profiles: { db: database.db, sendJob: async () => null },
+  profiles: {
+    db: database.db,
+    storage,
+    sendJob: async (name, data) => {
+      // A moment later, as the worker would, so the panel shows its "reading" state first.
+      if (name === 'cv.parse' && 'profileId' in data) {
+        const parse = new Promise<void>((resolve) => setTimeout(resolve, 1500))
+          .then(() => standInParse(database.db, storage, data.profileId))
+          .finally(() => parses.delete(parse));
+        parses.add(parse);
+      }
+      return null;
+    },
+  },
   jobs: { db: database.db },
   mastra: await mastraRoutes(ai.mastra),
 }).listen(port);
 
 async function stop() {
   server.close();
+  await Promise.allSettled(parses);
+  await storage.deletePrefix('cv/').catch(() => 0);
   await ai.close();
   await database.close();
   await testDb.drop();

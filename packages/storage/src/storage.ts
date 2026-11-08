@@ -7,6 +7,7 @@ import {
   HeadObjectCommand,
   ListObjectsV2Command,
   NotFound,
+  PutBucketCorsCommand,
   PutObjectCommand,
   S3Client,
   S3ServiceException,
@@ -59,6 +60,12 @@ export interface Storage {
   deletePrefix(prefix: string): Promise<number>;
   /** Creates the bucket if it doesn't exist. Local development and tests only (production: garage-init.sh). */
   ensureBucket(): Promise<void>;
+  /**
+   * Lets these origins (the extension's) PUT through presigned URLs. Browsers ask the bucket first (CORS), and the
+   * extension's host permission covers only the api. Garage refuses every origin until this is set; MinIO allows all
+   * of them and doesn't implement it.
+   */
+  allowBrowserUploads(origins: string[]): Promise<void>;
 }
 
 const DEFAULT_EXPIRY = 15 * 60;
@@ -147,6 +154,23 @@ export function createStorage(env: StorageEnv): Storage {
         if (!isNotFound(err)) throw err;
         await client.send(new CreateBucketCommand({ Bucket }));
       }
+    },
+    async allowBrowserUploads(origins) {
+      await client.send(
+        new PutBucketCorsCommand({
+          Bucket,
+          CORSConfiguration: {
+            CORSRules: [
+              {
+                AllowedOrigins: origins,
+                AllowedMethods: ['PUT'],
+                AllowedHeaders: ['content-type'],
+                MaxAgeSeconds: 3600,
+              },
+            ],
+          },
+        }),
+      );
     },
   };
 }

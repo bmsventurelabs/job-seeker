@@ -17,13 +17,13 @@ const NOTHING_HERE: Record<Filter, { title: string; body: string }> = {
 
 interface JobsScreenProps {
   profile: Profile;
-  /** The row at the foot of the list. */
-  account: ReactNode;
+  /** The account row and navigation, at the foot of the list. */
+  footer: ReactNode;
   onSignedOut(): void;
 }
 
 /** The ranked list, best fit first, and the job open on top of it. The list stays mounted so it keeps its place. */
-export function JobsScreen({ profile, account, onSignedOut }: JobsScreenProps) {
+export function JobsScreen({ profile, footer, onSignedOut }: JobsScreenProps) {
   const [filter, setFilter] = useState<Filter>('all');
   const [list, setList] = useState<JobList | undefined>(undefined);
   const [loading, setLoading] = useState<'page' | 'more' | null>('page');
@@ -147,7 +147,7 @@ export function JobsScreen({ profile, account, onSignedOut }: JobsScreenProps) {
             </>
           )}
         </main>
-        {account}
+        {footer}
       </div>
       {openJobId && (
         <JobDetailScreen profileId={profile.id} jobId={openJobId} onBack={close} onSignedOut={onSignedOut} />

@@ -137,7 +137,7 @@ test('not for me takes a job off the list once back, and can be undone while it 
   await expect(page.getByText('Senior Finance Business Partner')).toHaveCount(0);
 });
 
-test('says so when there is no profile, and can still sign out', async () => {
+test('opens on profiles when there is none, says so on jobs, and can still sign out', async () => {
   await page.evaluate(async (api) => {
     const { session } = await chrome.storage.local.get('session');
     const headers = { authorization: `Bearer ${(session as { accessToken: string }).accessToken}` };
@@ -147,7 +147,11 @@ test('says so when there is no profile, and can still sign out', async () => {
     await fetch(`${api}/profiles/${profiles[0]!.id}`, { method: 'DELETE', headers });
   }, `http://localhost:${E2E_PORT}`);
   await page.reload();
+  await expect(page.getByRole('heading', { name: 'Your profiles' })).toBeVisible();
+  await page.getByRole('button', { name: 'Jobs', exact: true }).click();
   await expect(page.getByText('No profile yet')).toBeVisible();
+  await page.getByRole('button', { name: 'Add a profile' }).click();
+  await expect(page.getByRole('heading', { name: 'Your profiles' })).toBeVisible();
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
 });
