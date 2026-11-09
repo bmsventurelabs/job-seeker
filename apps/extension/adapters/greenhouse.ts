@@ -2,7 +2,18 @@
 // whose options exist only while open, file uploads behind an "Attach" button, and the voluntary self-identification
 // survey in its own section.
 import { isDemographic, keyFromLabel, type ProfileKey } from '@job-seeker/core';
-import { byId, byName, type Control, kindOf, labelText, optionLabel, reactSelectOptions, shown, text } from './dom';
+import {
+  byId,
+  byName,
+  type Control,
+  COVER_LETTER,
+  kindOf,
+  labelText,
+  optionLabel,
+  reactSelectOptions,
+  shown,
+  text,
+} from './dom';
 import type { Adapter, ScannedField } from './types';
 
 /** Greenhouse's own ids for the profile fields; the rest are known by their label. */
@@ -81,8 +92,21 @@ export const greenhouse: Adapter = {
 
       const key = IDS[el.id] ?? keyFromLabel(label);
       const survey = !!el.closest('.eeoc__container') || isDemographic(label);
+      const cover = el.id === 'cover_letter' || ((kind === 'textarea' || kind === 'file') && COVER_LETTER.test(label));
       const plan =
-        kind === 'file' ? (el.id === 'resume' ? 'cv' : 'left') : survey ? 'left' : key ? 'profile' : 'question';
+        kind === 'file'
+          ? el.id === 'resume'
+            ? 'cv'
+            : cover
+              ? 'cover'
+              : 'left'
+          : survey
+            ? 'left'
+            : cover
+              ? 'cover'
+              : key
+                ? 'profile'
+                : 'question';
       fields.push({
         id: isGroup ? `name:${(el as HTMLInputElement).name}` : el.id,
         label,

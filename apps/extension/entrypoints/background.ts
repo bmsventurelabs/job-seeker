@@ -40,6 +40,7 @@ export default defineBackground(() => {
     },
     startAutofill: (input) => session.startAutofill(input),
     answerAutofill: (input) => session.answerAutofill(input),
+    saveCoverLetter: (input) => session.saveCoverLetter(input),
     sleep,
   });
 
@@ -62,6 +63,8 @@ export default defineBackground(() => {
     'jobs.setFeedback': (input) => session.setJobFeedback(input).then(() => null),
     'autofill.start': (input) => autofill.start(input),
     'autofill.answer': (input) => autofill.answer(input),
+    'coverLetters.write': (input) => session.writeCoverLetter(input),
+    'autofill.cover': (input) => autofill.cover(input),
   };
 
   // The toolbar icon opens the side panel.

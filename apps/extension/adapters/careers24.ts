@@ -43,7 +43,7 @@ export const careers24: Adapter = {
         control: { type: 'file', selector: 'input#cv-file' },
       });
     }
-    // Cover letters come later in Phase 3: until then, the person's.
+    // The cover note is a TinyMCE editor drawn over the textarea.
     const cover = document.getElementById('CoverNote');
     if (cover && (shown(cover) || cover.closest('form'))) {
       fields.push({
@@ -52,9 +52,9 @@ export const careers24: Adapter = {
         kind: 'textarea',
         required: false,
         options: [],
-        plan: 'left',
+        plan: 'cover',
         key: null,
-        control: { type: 'input', selector: '#CoverNote' },
+        control: { type: 'rich-text', selector: '#CoverNote' },
       });
     }
     return [...fields, ...scanControls(root, own)];

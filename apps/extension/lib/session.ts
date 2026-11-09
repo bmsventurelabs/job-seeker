@@ -2,6 +2,7 @@
 // lives in storage and nothing here relies on staying in memory.
 import {
   AutofillStep,
+  CoverLetter,
   CvFileResponse,
   CvUploadResponse,
   type FormField,
@@ -245,6 +246,13 @@ export function createSession({ apiUrl, extensionId, storage, launchWebAuthFlow,
 
     answerAutofill: async ({ runId, answer, save }: { runId: string; answer: string; save: boolean }) =>
       (await send('POST', `/autofill/${encodeURIComponent(runId)}/answer`, { answer, save }, AutofillStep))!,
+
+    writeCoverLetter: async ({ fresh, ...job }: Inputs['coverLetters.write']): Promise<CoverLetter> =>
+      (await send('POST', `${profilePath(job)}/cover-letter`, { jobId: job.jobId, fresh }, CoverLetter))!,
+
+    saveCoverLetter: async ({ text, ...job }: JobRef & { text: string }): Promise<void> => {
+      await send('PUT', `${profilePath(job)}/cover-letter`, { jobId: job.jobId, text });
+    },
 
     async setJobFeedback({ action, ...job }: Inputs['jobs.setFeedback']): Promise<void> {
       const res = await authed(

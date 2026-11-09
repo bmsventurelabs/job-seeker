@@ -4,7 +4,7 @@
 // can't read are left to the person. A form with a password field is a sign-in or sign-up: never touched.
 import { MAX_FORM_FIELDS } from '@job-seeker/contracts';
 import { isDemographic, keyFromLabel } from '@job-seeker/core';
-import { byId, byName, type Control, kindOf, labelText, optionLabel, selectOptions, shown } from './dom';
+import { byId, byName, type Control, COVER_LETTER, kindOf, labelText, optionLabel, selectOptions, shown } from './dom';
 import type { Adapter, ScannedField } from './types';
 
 export type Fillable = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
@@ -126,14 +126,18 @@ export function scanControls(root: Element, skip: (el: Fillable) => boolean = ()
       kind === 'file'
         ? CV.test(label)
           ? 'cv'
-          : 'left'
-        : isDemographic(label) || (kind === 'checkbox' && CONSENT.test(label))
-          ? 'left'
-          : hasValue
-            ? 'done'
-            : key
-              ? 'profile'
-              : 'question';
+          : COVER_LETTER.test(label)
+            ? 'cover'
+            : 'left'
+        : kind === 'textarea' && !hasValue && COVER_LETTER.test(label)
+          ? 'cover'
+          : isDemographic(label) || (kind === 'checkbox' && CONSENT.test(label))
+            ? 'left'
+            : hasValue
+              ? 'done'
+              : key
+                ? 'profile'
+                : 'question';
     fields.push({
       id: isGroup ? `name:${el.name}` : control.selector,
       label,

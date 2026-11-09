@@ -21,6 +21,7 @@ import { type Db, schema } from '@job-seeker/db';
 import type { Storage } from '@job-seeker/storage';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { Router } from 'express';
+import { coverLetterPrefix } from '../cover-letters/routes';
 import { HttpError } from '../errors';
 
 const { profiles, users } = schema;
@@ -220,6 +221,7 @@ export function profileRoutes({ db, storage, sendJob, now = () => new Date() }: 
       if (next) await tx.update(profiles).set({ isActive: true }).where(eq(profiles.id, next.id));
     });
     if (row.cvFilePath && storage) await storage.delete(row.cvFilePath);
+    if (storage) await storage.deletePrefix(coverLetterPrefix(row.userId, row.id));
     res.status(204).end();
   });
 

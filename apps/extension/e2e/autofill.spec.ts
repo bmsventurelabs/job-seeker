@@ -30,7 +30,21 @@ test.afterAll(() => context?.close());
 
 const shot = (name: string) => page.screenshot({ path: test.info().outputPath(`${name}.png`), fullPage: true });
 const row = (label: string) => page.locator('.fill-row').filter({ hasText: label });
-const question = () => page.locator('.question');
+const question = () => page.locator('.question:not(.cover-letter)');
+const coverCard = () => page.locator('.cover-letter');
+const LETTER = /I kept the books for four shops\.[\s\S]*Thandi Nkosi$/;
+
+/** Has the stand-in writer write the letter, then puts it in the form, edited when given → the letter used. */
+async function useCoverLetter(edit?: (text: string) => string) {
+  await coverCard().getByRole('button', { name: 'Write cover letter' }).click();
+  const box = coverCard().getByRole('textbox', { name: 'Your cover letter' });
+  await expect(box).toHaveValue(LETTER);
+  const text = edit ? edit(await box.inputValue()) : await box.inputValue();
+  await box.fill(text);
+  await coverCard().getByRole('button', { name: 'Use this letter' }).click();
+  await expect(coverCard()).toContainText('Cover letter · in the form');
+  return text;
+}
 
 /** Opens a job from the list and presses autofill → the job page it opened. */
 async function autofill(title: string): Promise<Page> {
@@ -90,6 +104,16 @@ test('fills a Greenhouse form from the profile, attaches the CV, and asks the re
   await expect(page.getByText('8 / 12 fields')).toBeVisible();
   await expect(job.getByRole('button', { name: 'Submit application' })).toBeVisible();
   await shot('greenhouse-done');
+
+  // The cover letter: written, edited, and attached as a text file the field accepts.
+  const letter = await useCoverLetter((text) => text.replace('four shops', 'four shops in Durban'));
+  await expect(job.locator('.file-name[data-for="cover_letter"]')).toHaveText('Thandi Nkosi Cover letter.txt');
+  expect(
+    await job.locator('#cover_letter').evaluate((el: HTMLInputElement) => el.files?.[0]?.text() ?? Promise.resolve('')),
+  ).toBe(letter);
+  await expect(row('Cover Letter')).toContainText('Cover letter');
+  await expect(page.getByText('9 / 12 fields')).toBeVisible();
+  await shot('greenhouse-cover');
   await backToJobs();
 });
 
@@ -117,6 +141,12 @@ test('fills a Lever form, reusing the answer saved on the last one', async () =>
 
   await expect(row('Which best describes you?')).toContainText('Left for you');
   await expect(job.locator('select[name="eeo[gender]"]')).toHaveValue('');
+
+  // Lever's "Additional information" box is where its cover letter goes.
+  await expect(row('Additional information')).toContainText('Left for you');
+  const letter = await useCoverLetter();
+  await expect(job.locator('textarea[name="comments"]')).toHaveValue(letter);
+  await expect(row('Additional information')).toContainText('Cover letter');
   await shot('lever-done');
   await backToJobs();
 });
@@ -236,6 +266,11 @@ test('fills a Careers24 application: uploads the CV, and asks the ad’s questio
   await question().getByRole('button', { name: 'No' }).click();
   await expect(question()).toHaveCount(0);
   await expect(job.locator('#Answers_0_')).toHaveValue('No');
+
+  // The cover note: typed into the textarea under the page's editor.
+  const letter = await useCoverLetter();
+  await expect(job.locator('#CoverNote')).toHaveValue(letter);
+  await expect(row('Cover note')).toContainText('Cover letter');
 
   await shot('careers24-done');
   await backToJobs();

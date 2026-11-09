@@ -1,11 +1,13 @@
-// The api's Mastra: the autofill workflow, which pauses for the person's answers, and ping, which proves the path from
-// a signed-in extension through Mastra's Express integration to Mastra's storage in Postgres, at no cost.
+// The api's Mastra: the autofill workflow, which pauses for the person's answers, the writer agent's cover letters, and
+// ping, which proves the path from a signed-in extension through Mastra's Express integration to Mastra's storage in
+// Postgres, at no cost.
 import { Mastra } from '@mastra/core/mastra';
 import { createStep, createWorkflow } from '@mastra/core/workflows';
 import type { MastraModelConfig } from '@mastra/core/llm';
 import { PostgresStore } from '@mastra/pg';
 import { z } from 'zod';
 import { type AutofillDeps, autofillRuns, createAutofillWorkflow, createFormFiller } from './autofill';
+import { coverLetterWriter, createWriter } from './writer';
 
 /** Where routes.ts puts the signed-in user's id. */
 export const USER_ID = 'userId';
@@ -26,14 +28,17 @@ const ping = createWorkflow({ id: 'ping', inputSchema: z.object({}), outputSchem
 export type AiDeps = Omit<AutofillDeps, 'agent'> & {
   /** Claude. Without it, autofill asks the person every required field their saved answers don't cover. */
   model?: MastraModelConfig;
+  /** Claude for writing (Sonnet). Without it, cover letters can't be written. */
+  writerModel?: MastraModelConfig;
 };
 
 export function createMastra(databaseUrl: string, ai: AiDeps) {
   const storage = new PostgresStore({ id: 'api', connectionString: databaseUrl, schemaName: 'mastra', max: 5 });
   const formFiller = ai.model && createFormFiller(ai.model);
   const autofill = createAutofillWorkflow({ ...ai, agent: formFiller });
+  const writer = ai.writerModel && createWriter(ai.writerModel);
   const mastra = new Mastra({
-    agents: { ...(formFiller ? { formFiller } : {}) },
+    agents: { ...(formFiller ? { formFiller } : {}), ...(writer ? { writer } : {}) },
     workflows: { ping, autofill },
     storage,
     // Registering the agent here matters: on its own it logs model failures to the console, request included.
@@ -42,6 +47,7 @@ export function createMastra(databaseUrl: string, ai: AiDeps) {
   return {
     mastra,
     autofill: autofillRuns(mastra),
+    writeCoverLetter: writer && coverLetterWriter({ db: ai.db, agent: writer, dailyAiCalls: ai.dailyAiCalls }),
     async close() {
       await mastra.shutdown();
       await storage.close();

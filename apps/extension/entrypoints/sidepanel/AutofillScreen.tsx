@@ -1,8 +1,9 @@
 // The autofill assistant from docs/Job Seeker Extension UI.html: the form found and how much of it is filled, each
 // field's state, and the question the workflow is waiting on. The person reviews and presses Submit on the page.
-// Cover letters arrive later in Phase 3; "I submitted — add to tracker" comes with the tracker in Phase 4.
-import type { FormBuilder, FormField } from '@job-seeker/contracts';
-import { useCallback, useEffect, useRef, useState } from 'react';
+// Where the form asks for a cover letter, a card writes one for the job to review and edit first (the mockup has no
+// such card). "I submitted — add to tracker" comes with the tracker in Phase 4.
+import { type FormBuilder, type FormField, MAX_COVER_LETTER_CHARS } from '@job-seeker/contracts';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { browser } from 'wxt/browser';
 import { ask } from '@/lib/ask';
 import { type AutofillView, type FormView, progress, type RowStatus } from '@/lib/autofill';
@@ -118,6 +119,17 @@ export function AutofillScreen({ profileId, job, tabId, onBack, onSignedOut }: A
     await scan();
   }
 
+  /** Keeps the letter and puts it in the form; the panel's error line says what went wrong. */
+  async function putLetter(form: FormView, text: string) {
+    setBusy(true);
+    setError('');
+    const reply = await ask('autofill.cover', { view: form, jobId: job.id, text });
+    setBusy(false);
+    if (reply.ok) setView(reply.data);
+    else if (reply.code === 'signed_out') onSignedOut();
+    else setError(reply.message);
+  }
+
   async function answer(form: FormView, value: string, save: boolean) {
     setBusy(true);
     setError('');
@@ -148,7 +160,23 @@ export function AutofillScreen({ profileId, job, tabId, onBack, onSignedOut }: A
             <Notice>Looking for the application form…</Notice>
           )
         ) : view.status === 'form' ? (
-          <FormProgress view={view} busy={busy} onAnswer={(value, save) => void answer(view, value, save)} />
+          <FormProgress
+            view={view}
+            busy={busy}
+            onAnswer={(value, save) => void answer(view, value, save)}
+            cover={
+              view.rows.some((row) => row.cover) && (
+                <CoverLetterCard
+                  profileId={profileId}
+                  jobId={job.id}
+                  busy={busy}
+                  used={view.rows.some((row) => row.cover && row.status === 'filled')}
+                  onUse={(text) => void putLetter(view, text)}
+                  onSignedOut={onSignedOut}
+                />
+              )
+            }
+          />
         ) : (
           <NoForm view={view} busy={busy} applyOrigin={new URL(job.applyUrl).origin} onScan={scanAgain} />
         )}
@@ -168,10 +196,12 @@ function FormProgress({
   view,
   busy,
   onAnswer,
+  cover,
 }: {
   view: FormView;
   busy: boolean;
   onAnswer(value: string, save: boolean): void;
+  cover: ReactNode;
 }) {
   const { done, total } = progress(view.rows);
   return (
@@ -201,7 +231,73 @@ function FormProgress({
       </section>
 
       {view.question && <Question key={view.question.id} field={view.question} busy={busy} onAnswer={onAnswer} />}
+      {cover}
     </>
+  );
+}
+
+interface CoverLetterCardProps {
+  profileId: string;
+  jobId: string;
+  busy: boolean;
+  /** The letter is in the form already. */
+  used: boolean;
+  onUse(text: string): void;
+  onSignedOut(): void;
+}
+
+function CoverLetterCard({ profileId, jobId, busy, used, onUse, onSignedOut }: CoverLetterCardProps) {
+  const [text, setText] = useState<string | null>(null);
+  const [writing, setWriting] = useState(false);
+  const [error, setError] = useState('');
+
+  async function write(fresh: boolean) {
+    setWriting(true);
+    setError('');
+    const reply = await ask('coverLetters.write', { profileId, jobId, fresh });
+    setWriting(false);
+    if (reply.ok) setText(reply.data.text);
+    else if (reply.code === 'signed_out') onSignedOut();
+    else setError(reply.message);
+  }
+
+  return (
+    <section className="panel question cover-letter" aria-labelledby="cover-label">
+      <span className="question-kicker">
+        {used ? 'Cover letter · in the form' : 'This form asks for a cover letter'}
+      </span>
+      <span className="question-label" id="cover-label">
+        Cover letter
+      </span>
+      {error && <p role="status">{error}</p>}
+      {text === null ? (
+        <button className="primary" disabled={busy || writing} onClick={() => void write(false)}>
+          {writing ? 'Writing…' : 'Write cover letter'}
+        </button>
+      ) : (
+        <form
+          className="answer"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (text.trim()) onUse(text);
+          }}
+        >
+          <textarea
+            aria-label="Your cover letter"
+            rows={12}
+            maxLength={MAX_COVER_LETTER_CHARS}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+          <button className="primary" disabled={busy || writing || !text.trim()}>
+            Use this letter
+          </button>
+          <button type="button" className="choice" disabled={busy || writing} onClick={() => void write(true)}>
+            {writing ? 'Writing…' : 'Write again'}
+          </button>
+        </form>
+      )}
+    </section>
   );
 }
 

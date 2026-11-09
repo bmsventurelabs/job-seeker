@@ -7,7 +7,17 @@
 // docs/adapters/successfactors.md, 2026-10-27) and ezapply (github.com/wwilliamx07/ezapply, 2026-11-06). The newer
 // step-by-step "reimagined" application (body.cxApplyEnabled) is not mapped by anyone yet: the AI fallback reads it.
 import { isDemographic, keyFromLabel, type ProfileKey } from '@job-seeker/core';
-import { byName, type Control, labelText, optionLabel, readPicklist, selectOptions, shown, text } from './dom';
+import {
+  byName,
+  type Control,
+  COVER_LETTER,
+  labelText,
+  optionLabel,
+  readPicklist,
+  selectOptions,
+  shown,
+  text,
+} from './dom';
 import type { Adapter, ScannedField } from './types';
 
 /** SuccessFactors' own names for the profile fields; the rest are known by their label. */
@@ -116,7 +126,9 @@ export const successfactors: Adapter = {
             ? 'done'
             : CV.test(label)
               ? 'cv'
-              : 'left'
+              : COVER_LETTER.test(label)
+                ? 'cover'
+                : 'left'
           : listRow || isDemographic(label) || PERSONS_OWN.test(label)
             ? 'left'
             : filled

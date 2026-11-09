@@ -30,6 +30,7 @@ const storage = createStorage({
 await storage.ensureBucket();
 await seedJobs(database.db, storage, `${publicUrl}/e2e-pages`);
 const parses = new Set<Promise<void>>();
+const STAND_IN_LETTER = 'Dear Hiring Manager,\n\nI kept the books for four shops.\n\nKind regards,\nThandi Nkosi';
 
 // The saved-down job pages autofill is tested on. They share the api's origin, which the extension may already read.
 const root = express();
@@ -65,6 +66,12 @@ root.use(
     },
     jobs: { db: database.db },
     autofill: { db: database.db, runs: ai.autofill },
+    // A stand-in writer: the letter is the test's, signed as the real writer signs it.
+    coverLetters: {
+      db: database.db,
+      storage,
+      write: async () => ({ ok: true, text: STAND_IN_LETTER }),
+    },
     mastra: await mastraRoutes(ai.mastra),
   }),
 );
@@ -74,6 +81,7 @@ async function stop() {
   server.close();
   await Promise.allSettled(parses);
   await storage.deletePrefix('cv/').catch(() => 0);
+  await storage.deletePrefix('cover/').catch(() => 0);
   await ai.close();
   await database.close();
   await testDb.drop();

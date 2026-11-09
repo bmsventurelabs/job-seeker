@@ -85,8 +85,8 @@ export const pnet: Adapter = {
 
     const skip = (el: Fillable) => inCvSection(el) || CONSENT_NAME.test(el.name);
     for (const field of scanControls(form, skip)) {
-      // The cover letter is a document here too: it comes with cover letters, later in Phase 3.
-      if (field.kind === 'file') field.plan = 'left';
+      // Files other than the CV and the cover letter are the person's.
+      if (field.kind === 'file' && field.plan !== 'cover') field.plan = 'left';
       if (field.key === 'phone') field.format = nationalNumber;
       fields.push(field);
     }

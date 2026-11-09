@@ -51,6 +51,7 @@ const FIELDS: PageField[] = [
 function fakes(over: Partial<AutofillDeps> & { scans?: (PageScan | null)[][]; failFill?: string[] } = {}) {
   const fills: Extract<PageRequest, { type: 'jobseeker.fill' }>[] = [];
   const started: Parameters<AutofillDeps['startAutofill']>[0][] = [];
+  const saved: Parameters<AutofillDeps['saveCoverLetter']>[0][] = [];
   let scanRound = 0;
   const scans = over.scans ?? [[{ form: true, builder: 'greenhouse', fields: FIELDS }]];
   const deps: AutofillDeps = {
@@ -65,7 +66,7 @@ function fakes(over: Partial<AutofillDeps> & { scans?: (PageScan | null)[][]; fa
       fills.push(request);
       const report: FillReport = {};
       for (const { fieldId } of request.values) report[fieldId] = !over.failFill?.includes(fieldId);
-      if (request.cv) report[request.cv.fieldId] = true;
+      for (const file of request.files) report[file.fieldId] = true;
       return report as T;
     },
     getProfile: async () => profile,
@@ -89,10 +90,11 @@ function fakes(over: Partial<AutofillDeps> & { scans?: (PageScan | null)[][]; fa
       question: null,
       left: [],
     }),
+    saveCoverLetter: async (input) => void saved.push(input),
     sleep: async () => {},
     ...over,
   };
-  return { deps, fills, started };
+  return { deps, fills, started, saved };
 }
 
 const status = (view: FormView) => Object.fromEntries(view.rows.map((row) => [row.fieldId, row.status]));
@@ -106,11 +108,13 @@ describe('autofill', () => {
       { fieldId: 'first_name', value: 'Thandi' },
       { fieldId: 'email', value: 'thandi@example.com' },
     ]);
-    expect(fills[0]!.cv).toEqual({
-      fieldId: 'resume',
-      name: 'Thandi CV.pdf',
-      base64: bytesToBase64(new TextEncoder().encode('%PDF').buffer as ArrayBuffer),
-    });
+    expect(fills[0]!.files).toEqual([
+      {
+        fieldId: 'resume',
+        name: 'Thandi CV.pdf',
+        base64: bytesToBase64(new TextEncoder().encode('%PDF').buffer as ArrayBuffer),
+      },
+    ]);
     // The phone the profile lacks goes with the questions; the left field never leaves the page.
     expect(started[0]!.fields.map((f) => f.id)).toEqual(['phone', 'q-why', 'q-visa']);
     expect(started[0]!.fields[0]).toEqual({ id: 'phone', label: 'Phone', kind: 'text', required: false, options: [] });
@@ -155,7 +159,7 @@ describe('autofill', () => {
   it('attaches no file for a pasted CV', async () => {
     const { deps, fills } = fakes({ getProfile: async () => ({ ...profile, cvFileName: 'pasted.txt' }) });
     const view = (await createAutofill(deps).start({ tabId: 7, profileId: PROFILE_ID, jobId: null })) as FormView;
-    expect(fills[0]!.cv).toBeNull();
+    expect(fills[0]!.files).toEqual([]);
     expect(status(view).resume).toBe('left');
   });
 
@@ -207,6 +211,36 @@ describe('autofill', () => {
     const view = (await createAutofill(deps).start({ tabId: 7, profileId: PROFILE_ID, jobId: null })) as FormView;
     expect(view.status).toBe('form');
     expect(view.rows).toEqual([]);
+  });
+
+  it('keeps the cover letter out of the questions, then types it in or attaches it as a text file', async () => {
+    const JOB_ID = '33333333-3333-4333-8333-333333333333';
+    const fields = [
+      ...FIELDS.slice(0, 2),
+      field({ id: 'cover_file', label: 'Cover Letter', plan: 'cover', kind: 'file' }),
+      field({ id: 'cover_text', label: 'Cover note', plan: 'cover', kind: 'textarea' }),
+    ];
+    const { deps, fills, started, saved } = fakes({ scans: [[{ form: true, builder: 'lever', fields }]] });
+    const autofill = createAutofill(deps);
+    const view = (await autofill.start({ tabId: 7, profileId: PROFILE_ID, jobId: JOB_ID })) as FormView;
+    expect(started).toHaveLength(0);
+    expect(status(view)).toMatchObject({ cover_file: 'left', cover_text: 'left' });
+    expect(view.rows.filter((row) => row.cover).map((row) => row.cover)).toEqual(['file', 'text']);
+
+    const text = 'Dear Hiring Manager,\n\nHello.\n\nKind regards,\nThandi Nkosi';
+    const after = await autofill.cover({ view, jobId: JOB_ID, text });
+    expect(saved).toEqual([{ profileId: PROFILE_ID, jobId: JOB_ID, text }]);
+    const fill = fills.at(-1)!;
+    expect(fill.values).toEqual([{ fieldId: 'cover_text', value: text }]);
+    expect(fill.files).toEqual([
+      {
+        fieldId: 'cover_file',
+        name: 'Thandi Nkosi Cover letter.txt',
+        base64: bytesToBase64(new TextEncoder().encode(text).buffer as ArrayBuffer),
+      },
+    ]);
+    expect(status(after)).toMatchObject({ cover_file: 'filled', cover_text: 'filled' });
+    expect(after.rows.find((row) => row.fieldId === 'cover_text')!.note).toBe('Cover letter');
   });
 
   it('says when there is no form, naming a builder’s frame it may not read', async () => {

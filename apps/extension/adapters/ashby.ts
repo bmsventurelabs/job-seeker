@@ -3,7 +3,7 @@
 // questions as a pair of toggle buttons, a location search, choices as fieldsets of radios or checkboxes, and the
 // diversity survey in .ashby-survey-form-container. Markup as on a live posting, 2026-11-08.
 import { isDemographic, keyFromLabel, type ProfileKey } from '@job-seeker/core';
-import { type Control, labelText, optionLabel, selectOptions, shown, text } from './dom';
+import { type Control, COVER_LETTER, labelText, optionLabel, selectOptions, shown, text } from './dom';
 import type { Adapter, ScannedField } from './types';
 
 /** Ashby's own paths for the profile fields; the rest are known by their label. */
@@ -77,12 +77,16 @@ export const ashby: Adapter = {
         kind === 'file'
           ? id === '_systemfield_resume'
             ? 'cv'
-            : 'left'
+            : COVER_LETTER.test(label)
+              ? 'cover'
+              : 'left'
           : survey
             ? 'left'
-            : key
-              ? 'profile'
-              : 'question';
+            : kind === 'textarea' && COVER_LETTER.test(label)
+              ? 'cover'
+              : key
+                ? 'profile'
+                : 'question';
       fields.push({
         id,
         label,

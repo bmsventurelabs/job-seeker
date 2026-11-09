@@ -52,6 +52,7 @@ const database = (open.database = createDatabase(env.DATABASE_URL));
 const ai = (open.mastra = createMastra(env.DATABASE_URL, {
   db: database.db,
   model: env.ANTHROPIC_API_KEY && { id: mastraModel('haiku'), apiKey: env.ANTHROPIC_API_KEY },
+  writerModel: env.ANTHROPIC_API_KEY && { id: mastraModel('sonnet'), apiKey: env.ANTHROPIC_API_KEY },
   // Logged by name only: a model error carries the request, which holds the person's profile.
   onAgentError: (err) => logger.error({ err: agentError(err) }, 'form-filler failed; asking the person instead'),
 }));
@@ -96,6 +97,7 @@ if (!stopping) {
     profiles: { db: database.db, storage, sendJob: queue.send },
     jobs: { db: database.db },
     autofill: { db: database.db, runs: ai.autofill },
+    coverLetters: storage && { db: database.db, storage, write: ai.writeCoverLetter },
   }).listen(env.PORT, () => {
     logger.info({ port: env.PORT, version, publicUrl: env.PUBLIC_URL, google: !!google }, 'api listening');
   }));

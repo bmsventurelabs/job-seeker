@@ -1,7 +1,7 @@
 // Lever's apply page (jobs.lever.co/<company>/<id>/apply): one list item per question, plain HTML controls with
 // stable names, the resume upload first, and the demographic survey in its own sections.
 import { isDemographic, keyFromLabel, type ProfileKey } from '@job-seeker/core';
-import { byName, type Control, kindOf, labelText, optionLabel, selectOptions, shown, text } from './dom';
+import { byName, type Control, COVER_LETTER, kindOf, labelText, optionLabel, selectOptions, shown, text } from './dom';
 import type { Adapter, ScannedField } from './types';
 
 /** Lever's own names for the profile fields; the rest are known by their label. */
@@ -66,8 +66,22 @@ export const lever: Adapter = {
       const section = question.closest('.application-form, .section');
       const survey =
         SURVEY_NAME.test(el.name) || SURVEY_SECTION.test(text(section?.querySelector('h4'))) || isDemographic(label);
+      // Lever's "Additional information" box asks for a cover letter in its placeholder.
+      const cover = el.name === 'comments' || (kind !== 'radio' && kind !== 'checkbox' && COVER_LETTER.test(label));
       const plan =
-        kind === 'file' ? (el.name === 'resume' ? 'cv' : 'left') : survey ? 'left' : key ? 'profile' : 'question';
+        kind === 'file'
+          ? el.name === 'resume'
+            ? 'cv'
+            : cover
+              ? 'cover'
+              : 'left'
+          : survey
+            ? 'left'
+            : cover
+              ? 'cover'
+              : key
+                ? 'profile'
+                : 'question';
       fields.push({
         id: el.name,
         label,

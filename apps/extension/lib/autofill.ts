@@ -10,7 +10,7 @@ import {
   type Profile,
 } from '@job-seeker/contracts';
 import { cleanLabel, profileValue } from '@job-seeker/core';
-import type { CvFile, FillReport, FillValue, PageField, PageRequest, PageScan } from './page';
+import type { FileValue, FillReport, FillValue, PageField, PageRequest, PageScan } from './page';
 
 // filled: from the profile, a saved answer or the person. ai: the form-filler's draft, to review.
 // needs_you: a required question still to answer. left: the person's to fill on the page.
@@ -20,8 +20,10 @@ export interface AutofillRow {
   fieldId: string;
   label: string;
   status: RowStatus;
-  /** The attached file's name, on the CV row. */
+  /** The attached file's name, on the CV row; "Cover letter" once one is in. */
   note: string | null;
+  /** A field for the cover letter: typed in, or attached as a file. */
+  cover: 'text' | 'file' | null;
 }
 
 export interface FormView {
@@ -53,12 +55,15 @@ export interface AutofillDeps {
   fetchBytes(url: string): Promise<ArrayBuffer>;
   startAutofill(input: { profileId: string; jobId: string | null; fields: FormField[] }): Promise<AutofillStep>;
   answerAutofill(input: { runId: string; answer: string; save: boolean }): Promise<AutofillStep>;
+  saveCoverLetter(input: { profileId: string; jobId: string; text: string }): Promise<void>;
   sleep(ms: number): Promise<void>;
 }
 
 /** Forms are drawn by scripts after the page loads: looked for this many times, this far apart. */
 const SCAN_TRIES = 5;
 const SCAN_GAP_MS = 800;
+
+const textToBase64 = (text: string) => bytesToBase64(new TextEncoder().encode(text).buffer as ArrayBuffer);
 
 export function bytesToBase64(bytes: ArrayBuffer): string {
   const view = new Uint8Array(bytes);
@@ -84,7 +89,7 @@ export function createAutofill(deps: AutofillDeps) {
       ? await deps.ask<FillReport | null>(view.tabId, view.frameId, {
           type: 'jobseeker.fill',
           values: fresh.map(({ fieldId, value }): FillValue => ({ fieldId, value })),
-          cv: null,
+          files: [],
         })
       : {};
     for (const answer of fresh) {
@@ -142,14 +147,15 @@ export function createAutofill(deps: AutofillDeps) {
         label: cleanLabel(field.label),
         status: 'needs_you',
         note: null,
+        cover: field.plan === 'cover' ? (field.kind === 'file' ? 'file' : 'text') : null,
       }));
       const row = (fieldId: string) => rows.find((r) => r.fieldId === fieldId)!;
       const values: FillValue[] = [];
       const questions: PageField[] = [];
-      let cv: (CvFile & { fieldId: string }) | null = null;
+      let cv: FileValue | null = null;
 
       for (const field of scan.fields) {
-        if (field.plan === 'left') row(field.id).status = 'left';
+        if (field.plan === 'left' || field.plan === 'cover') row(field.id).status = 'left';
         else if (field.plan === 'done') row(field.id).status = 'filled';
         else if (field.plan === 'question') questions.push(field);
         else if (field.plan === 'profile') {
@@ -173,7 +179,11 @@ export function createAutofill(deps: AutofillDeps) {
 
       const report =
         values.length || cv
-          ? ((await deps.ask<FillReport | null>(tabId, frameId, { type: 'jobseeker.fill', values, cv })) ?? {})
+          ? ((await deps.ask<FillReport | null>(tabId, frameId, {
+              type: 'jobseeker.fill',
+              values,
+              files: cv ? [cv] : [],
+            })) ?? {})
           : {};
       for (const { fieldId } of values) row(fieldId).status = report[fieldId] ? 'filled' : 'left';
       if (cv) {
@@ -199,6 +209,27 @@ export function createAutofill(deps: AutofillDeps) {
     async answer({ view, answer, save }: { view: FormView; answer: string; save: boolean }): Promise<FormView> {
       if (!view.runId) return view;
       return applyStep(view, await deps.answerAutofill({ runId: view.runId, answer, save }));
+    },
+
+    /** Keeps the letter as the person left it, and puts it in every cover letter field: typed, or as a text file. */
+    async cover({ view, jobId, text }: { view: FormView; jobId: string; text: string }): Promise<FormView> {
+      await deps.saveCoverLetter({ profileId: view.profileId, jobId, text });
+      const rows = view.rows.map((row) => ({ ...row }));
+      const targets = rows.filter((row) => row.cover);
+      if (!targets.length) return view;
+      const name = (await deps.getProfile(view.profileId)).data.basics.fullName?.trim();
+      const file = { name: `${name ? `${name} ` : ''}Cover letter.txt`, base64: textToBase64(text) };
+      const report =
+        (await deps.ask<FillReport | null>(view.tabId, view.frameId, {
+          type: 'jobseeker.fill',
+          values: targets.filter((row) => row.cover === 'text').map((row) => ({ fieldId: row.fieldId, value: text })),
+          files: targets.filter((row) => row.cover === 'file').map((row) => ({ fieldId: row.fieldId, ...file })),
+        })) ?? {};
+      for (const row of targets) {
+        row.status = report[row.fieldId] ? 'filled' : 'left';
+        row.note = report[row.fieldId] ? 'Cover letter' : null;
+      }
+      return { ...view, rows };
     },
   };
 }

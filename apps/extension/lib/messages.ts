@@ -1,4 +1,5 @@
 import type {
+  CoverLetter,
   CvUploadResponse,
   JobDetail,
   JobFeedbackAction,
@@ -32,6 +33,8 @@ export interface Requests {
   'jobs.setFeedback': null;
   'autofill.start': AutofillView;
   'autofill.answer': FormView;
+  'coverLetters.write': CoverLetter;
+  'autofill.cover': FormView;
 }
 export type RequestType = keyof Requests;
 
@@ -61,6 +64,10 @@ export interface Inputs {
   'autofill.start': ProfileRef & { tabId: number; jobId: string | null };
   /** The panel keeps the view: the service worker can be stopped between questions. */
   'autofill.answer': { view: FormView; answer: string; save: boolean };
+  /** The letter kept for the job, or a new one when fresh. */
+  'coverLetters.write': JobRef & { fresh: boolean };
+  /** Keeps the letter as the person left it, and puts it in the form's cover letter fields. */
+  'autofill.cover': { view: FormView; jobId: string; text: string };
 }
 export type InputOf<T extends RequestType> = T extends keyof Inputs ? Inputs[T] : undefined;
 export interface Message<T extends RequestType = RequestType> {

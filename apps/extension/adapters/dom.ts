@@ -26,6 +26,8 @@ export type Control =
   | { type: 'picklist'; selector: string }
   /** An attachment opened by a button, whose file input appears in a dialog (SuccessFactors' documents). */
   | { type: 'attach-dialog'; selector: string }
+  /** A textarea a rich-text editor (TinyMCE) draws over, in a frame named after it: `<id>_ifr`. */
+  | { type: 'rich-text'; selector: string }
   /** A button that opens a listbox of options (Workday's dropdowns). */
   | { type: 'listbox'; selector: string }
   /** A search box that picks items from a list as you type and press Enter (Workday's prompts). */
@@ -33,6 +35,9 @@ export type Control =
   | { type: 'file'; selector: string };
 
 export const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+/** A field for a cover letter: by its label, whatever the form calls it. */
+export const COVER_LETTER = /\bcover(ing)?[\s-]*(letter|note)\b|\bmotivation(al)?[\s-]*letter\b/i;
 
 /** A CSS selector for an element with this id or name, safe whatever characters they hold. */
 export const byId = (id: string) => `[id="${CSS.escape(id)}"]`;
@@ -252,9 +257,23 @@ const FILE_TYPES: Record<string, string> = {
   txt: 'text/plain',
 };
 
-/** Attaches a file as if chosen in the file picker. */
+/** Whether a file input takes this kind of file: its `accept` names the extension or the type, or nothing. */
+function accepts(input: HTMLInputElement, name: string, type: string): boolean {
+  const allowed = input.accept
+    .split(',')
+    .map((a) => a.trim().toLowerCase())
+    .filter(Boolean);
+  const extension = `.${name.split('.').pop()?.toLowerCase() ?? ''}`;
+  return (
+    !allowed.length ||
+    allowed.some((a) => a === extension || a === type || (a.endsWith('/*') && type.startsWith(a.slice(0, -1))))
+  );
+}
+
+/** Attaches a file as if chosen in the file picker; not when the input says it takes another kind. */
 function attach(input: HTMLInputElement, name: string, base64: string): boolean {
   const type = FILE_TYPES[name.split('.').pop()?.toLowerCase() ?? ''] ?? 'application/octet-stream';
+  if (!accepts(input, name, type)) return false;
   const transfer = new DataTransfer();
   transfer.items.add(new File([base64ToBytes(base64)], name, { type }));
   input.files = transfer.files;
@@ -403,6 +422,23 @@ export async function fill(control: Control, value: string, file?: { name: strin
     case 'attach-dialog': {
       const el = document.querySelector(control.selector);
       return el && file ? attachInDialog(el, file.name, file.base64) : false;
+    }
+    case 'rich-text': {
+      const el = document.querySelector<HTMLTextAreaElement>(control.selector);
+      if (!el) return false;
+      setValue(el, value);
+      // The editor shows (and on submit sends) what is in its frame's body.
+      const body = (document.getElementById(`${el.id}_ifr`) as HTMLIFrameElement | null)?.contentDocument?.body;
+      if (body) {
+        body.replaceChildren(
+          ...value.split(/\n{2,}/).map((paragraph) => {
+            const p = body.ownerDocument.createElement('p');
+            p.innerText = paragraph;
+            return p;
+          }),
+        );
+      }
+      return el.value === value;
     }
     case 'listbox': {
       const el = document.querySelector<HTMLElement>(control.selector);

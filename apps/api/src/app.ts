@@ -5,6 +5,7 @@ import helmet from 'helmet';
 import type { Logger } from 'pino';
 import { pinoHttp } from 'pino-http';
 import { type AutofillRouteDeps, autofillRoutes } from './autofill/routes';
+import { type CoverLetterDeps, coverLetterRoutes } from './cover-letters/routes';
 import { requireAuth } from './auth/require-auth';
 import { type AuthDeps, authRoutes } from './auth/routes';
 import { errorHandler, HttpError, notFound } from './errors';
@@ -26,6 +27,8 @@ export interface AppDeps {
   jobs?: JobDeps;
   /** /profiles/:id/autofill and its answers, behind sign-in. */
   autofill?: AutofillRouteDeps;
+  /** /profiles/:id/cover-letter, behind sign-in. */
+  coverLetters?: CoverLetterDeps;
 }
 
 // Accept the caller's request id (Caddy and Cloudflare don't add one) only if it looks like an id.
@@ -62,6 +65,7 @@ export function createApp({
   profiles,
   jobs,
   autofill,
+  coverLetters,
 }: AppDeps): express.Express {
   const app = express();
   app.disable('x-powered-by');
@@ -107,6 +111,7 @@ export function createApp({
     if (profiles) app.use(profileRoutes(profiles));
     if (jobs) app.use(jobRoutes(jobs));
     if (autofill) app.use(autofillRoutes(autofill));
+    if (coverLetters) app.use(coverLetterRoutes(coverLetters));
     if (mastra) app.use('/mastra', mastra);
   }
 
