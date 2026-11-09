@@ -1,15 +1,18 @@
-// The side panel: sign in, then the jobs and profile screens. The tracker and settings screens from
-// docs/Job Seeker Extension UI.html come in Phase 4; until then the account row stands in for Settings.
+// The side panel: sign in, then the jobs, profiles, tracker and settings screens from docs/Job Seeker Extension UI.html.
 import type { MeResponse, Profile } from '@job-seeker/contracts';
+import type { ReactNode } from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import { ask } from '@/lib/ask';
 import { JobsScreen } from './JobsScreen';
-import { AccountRow, AppHeader, BottomNav, Logo, Notice, type Tab } from './parts';
+import { AppHeader, BottomNav, Logo, Notice, type Tab } from './parts';
 import { ProfilesScreen } from './ProfilesScreen';
+import { SettingsScreen } from './SettingsScreen';
+import { TrackerScreen } from './TrackerScreen';
 
 export function App() {
   const [user, setUser] = useState<MeResponse | null | undefined>(undefined);
   const [note, setNote] = useState('');
+  const [agreed, setAgreed] = useState(false);
   const signedOut = useCallback(() => setUser(null), []);
 
   useEffect(() => {
@@ -22,11 +25,23 @@ export function App() {
     });
   }, []);
 
+  /** The box is ticked before this runs: someone new agrees as they sign in. */
+  async function consent() {
+    const reply = await ask('session.consent');
+    if (reply.ok) setUser(reply.data);
+    else setNote(reply.message);
+  }
+
   async function signIn() {
     setNote('');
     const reply = await ask('session.signIn');
-    if (reply.ok) setUser(reply.data);
-    else if (reply.code !== 'cancelled') setNote(reply.message);
+    if (!reply.ok) {
+      if (reply.code !== 'cancelled') setNote(reply.message);
+    } else if (reply.data.consented) setUser(reply.data);
+    else {
+      setUser(reply.data);
+      await consent();
+    }
   }
 
   async function signOut() {
@@ -38,19 +53,62 @@ export function App() {
   if (user === undefined) return null;
   if (!user) {
     return (
-      <main className="sign-in">
-        <div className="brand">
-          <Logo />
-          <span className="wordmark">Job Seeker</span>
-        </div>
-        <button className="primary" onClick={() => void signIn()}>
+      <Welcome>
+        <Agreement agreed={agreed} onAgreed={setAgreed} />
+        <button className="primary" disabled={!agreed} onClick={() => void signIn()}>
           Sign in with Google
         </button>
         {note && <p role="status">{note}</p>}
-      </main>
+      </Welcome>
+    );
+  }
+  // Signed in before agreeing, or the policy has changed since: nothing else works until they agree.
+  if (!user.consented) {
+    return (
+      <Welcome>
+        <p className="muted small">Signed in as {user.email}</p>
+        <Agreement agreed={agreed} onAgreed={setAgreed} />
+        <button className="primary" disabled={!agreed} onClick={() => void consent()}>
+          Continue
+        </button>
+        <button className="quiet" onClick={() => void signOut()}>
+          Sign out
+        </button>
+        {note && <p role="status">{note}</p>}
+      </Welcome>
     );
   }
   return <SignedIn email={user.email} onSignOut={() => void signOut()} onSignedOut={signedOut} />;
+}
+
+function Welcome({ children }: { children: ReactNode }) {
+  return (
+    <main className="sign-in">
+      <div className="brand">
+        <Logo />
+        <span className="wordmark">Job Seeker</span>
+      </div>
+      {children}
+    </main>
+  );
+}
+
+const PRIVACY_POLICY_URL = new URL('/privacy', import.meta.env.WXT_SITE_URL).toString();
+
+/** The consent POPIA asks for: the policy, and the AI that runs outside South Africa. */
+function Agreement({ agreed, onAgreed }: { agreed: boolean; onAgreed(agreed: boolean): void }) {
+  return (
+    <label className="agreement">
+      <input type="checkbox" checked={agreed} onChange={(e) => onAgreed(e.target.checked)} />
+      <span>
+        I agree to the{' '}
+        <a href={PRIVACY_POLICY_URL} target="_blank" rel="noreferrer">
+          privacy policy
+        </a>
+        , including sending my CV and job text to AI services outside South Africa, which delete it within 30 days.
+      </span>
+    </label>
+  );
 }
 
 interface SignedInProps {
@@ -81,12 +139,7 @@ function SignedIn({ email, onSignOut, onSignedOut }: SignedInProps) {
   useEffect(() => {
     void load();
   }, [load]);
-  const footer = (
-    <>
-      <AccountRow email={email} onSignOut={onSignOut} />
-      <BottomNav tab={tab ?? 'jobs'} onTab={setTab} />
-    </>
-  );
+  const footer = <BottomNav tab={tab ?? 'jobs'} onTab={setTab} />;
 
   if (!profiles || !tab) {
     return (
@@ -104,6 +157,10 @@ function SignedIn({ email, onSignOut, onSignedOut }: SignedInProps) {
     );
   }
 
+  if (tab === 'settings') {
+    return <SettingsScreen email={email} footer={footer} onSignOut={onSignOut} onSignedOut={onSignedOut} />;
+  }
+  if (tab === 'tracker') return <TrackerScreen footer={footer} onSignedOut={onSignedOut} />;
   if (tab === 'profiles') {
     return <ProfilesScreen profiles={profiles} reload={load} footer={footer} onSignedOut={onSignedOut} />;
   }

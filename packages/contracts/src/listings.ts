@@ -2,7 +2,8 @@ import { z } from 'zod';
 
 export const JobId = z.uuid();
 
-export const JOB_SOURCES = ['greenhouse', 'lever', 'ashby', 'jsearch', 'adzuna'] as const;
+/** `page`: saved by one person from a page they visited; only they see it. */
+export const JOB_SOURCES = ['greenhouse', 'lever', 'ashby', 'jsearch', 'adzuna', 'page'] as const;
 export const JobSource = z.enum(JOB_SOURCES);
 export type JobSource = z.infer<typeof JobSource>;
 
@@ -93,3 +94,19 @@ export const JobDetail = z.object({
   feedback: JobFeedbackAction.nullable(),
 });
 export type JobDetail = z.infer<typeof JobDetail>;
+
+/** A job ad's text as the extension reads it off a page. */
+export const MAX_PAGE_JOB_CHARS = 20_000;
+
+/** POST /profiles/:id/jobs/from-page: the job on the tab the person is looking at, saved and ranked for them alone. */
+export const PageJobRequest = z.object({
+  url: WebUrl,
+  title: z.string().trim().min(1).max(300),
+  company: z.string().trim().max(300),
+  location: z.string().trim().max(300),
+  description: z.string().trim().min(1).max(MAX_PAGE_JOB_CHARS),
+});
+export type PageJobRequest = z.infer<typeof PageJobRequest>;
+
+export const PageJobSaved = z.object({ jobId: JobId });
+export type PageJobSaved = z.infer<typeof PageJobSaved>;

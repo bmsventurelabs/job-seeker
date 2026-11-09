@@ -18,9 +18,11 @@ export default defineConfig({
     return {
       name: 'Job Seeker',
       description: 'Find jobs in South Africa and fill in applications. You always press Submit.',
-      permissions: ['sidePanel', 'identity', 'storage', 'activeTab', 'scripting'],
+      // alarms and notifications: the hourly check for new jobs over the alert score and follow-ups due (Settings).
+      permissions: ['sidePanel', 'identity', 'storage', 'activeTab', 'scripting', 'alarms', 'notifications'],
       host_permissions: [`${new URL(apiUrl).origin}/*`],
-      // Autofill asks for one site at a time, when the person presses it on a job: nothing is asked at install.
+      // Autofill asks for one site at a time, when the person presses it on a job; "Pages I visit" asks for all sites
+      // when the person turns it on. Nothing is asked at install.
       optional_host_permissions: ['https://*/*', 'http://*/*'],
       action: { default_title: 'Job Seeker' },
       ...(mode === 'development' ? { key: DEV_KEY } : {}),
@@ -32,11 +34,16 @@ export default defineConfig({
       if (wxt.config.mode === 'production' && !process.env.WXT_API_URL) {
         throw new Error('Set WXT_API_URL to build for the Web Store');
       }
+      if (wxt.config.mode === 'production' && !process.env.WXT_SITE_URL) {
+        throw new Error('Set WXT_SITE_URL to build for the Web Store: the privacy policy is linked from sign-in');
+      }
     },
   },
   vite: () => ({
     define: {
       'import.meta.env.WXT_API_URL': JSON.stringify(process.env.WXT_API_URL ?? 'http://localhost:3000'),
+      // The website, for the privacy policy: apps/site, which `pnpm dev` serves on 4173.
+      'import.meta.env.WXT_SITE_URL': JSON.stringify(process.env.WXT_SITE_URL ?? 'http://localhost:4173'),
     },
   }),
 });

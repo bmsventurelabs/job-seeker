@@ -1,5 +1,6 @@
-import type { JobDetail } from '@job-seeker/contracts';
+import type { JobData, JobDetail, JobName, PageJobSaved } from '@job-seeker/contracts';
 import {
+  PageJobRequest,
   JobFeedbackRequest,
   JobId,
   type JobList,
@@ -7,10 +8,11 @@ import {
   type JobSummary,
   ProfileId,
 } from '@job-seeker/contracts';
-import { MAX_JOB_AGE_DAYS, TIER_FLOORS } from '@job-seeker/core';
-import { type Db, schema } from '@job-seeker/db';
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { dedupeKey, MAX_JOB_AGE_DAYS, sourcesFor, TIER_FLOORS } from '@job-seeker/core';
+import { type Db, loadSettings, schema } from '@job-seeker/db';
+import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { Router } from 'express';
+import { takeAllowance } from '../billing/limits';
 import { HttpError } from '../errors';
 
 const { jobFeedback, jobs, jobScores, profiles } = schema;
@@ -20,6 +22,8 @@ const noJob = () => new HttpError(404, 'not_found', 'No such job');
 
 export interface JobDeps {
   db: Db;
+  /** Queues a ranking ("Only when I ask") and a saved page's scoring. Without it, both answer 503. */
+  sendJob?<N extends JobName>(name: N, data: JobData<N>): Promise<string | null>;
   now?: () => Date;
 }
 
@@ -27,7 +31,7 @@ export interface JobDeps {
  * /profiles/:id/jobs. Mounted after requireAuth. Jobs are shared, but what a profile thinks of them isn't: every route
  * first checks that the signed-in user owns the profile. Ranking happens on the worker's schedule, never from here.
  */
-export function jobRoutes({ db, now = () => new Date() }: JobDeps): Router {
+export function jobRoutes({ db, sendJob, now = () => new Date() }: JobDeps): Router {
   const router = Router();
 
   async function ownProfileId(req: { auth?: { userId: string }; params: Record<string, unknown> }): Promise<string> {
@@ -52,14 +56,23 @@ export function jobRoutes({ db, now = () => new Date() }: JobDeps): Router {
   router.get('/profiles/:id/jobs', async (req, res) => {
     const profileId = await ownProfileId(req);
     const { filter, limit, offset } = JobListQuery.parse(req.query);
+    const userId = req.auth!.userId;
+    const settings = await loadSettings(db, userId);
+    const sources = sourcesFor(settings.sources);
+    const newest = new Date(now().getTime() - settings.maxJobAgeDays * 86_400_000).toISOString();
 
     const saved = sql`${jobFeedback.action} = 'saved'`;
     const oldest = new Date(now().getTime() - MAX_JOB_AGE_DAYS * 86_400_000).toISOString();
     // Not for me is gone from the list. A job that has closed goes too, unless the person saved it.
+    // So do the sources switched off in settings, and jobs older than the person wants to see, unless saved.
     const visible = and(
       eq(jobScores.profileId, profileId),
       sql`(${jobFeedback.action} is null or ${saved})`,
       sql`(${saved} or ${jobs.lastSeenAt} > ${oldest}::timestamptz)`,
+      // Age from when Job Seeker first found it, as ranking counts it.
+      sql`(${saved} or ${jobs.createdAt} > ${newest}::timestamptz)`,
+      sources.length ? inArray(jobs.source, sources) : sql`false`,
+      or(isNull(jobs.addedBy), eq(jobs.addedBy, userId)),
     );
     const from = () =>
       db
@@ -138,7 +151,7 @@ export function jobRoutes({ db, now = () => new Date() }: JobDeps): Router {
       .from(jobs)
       .leftJoin(jobScores, and(eq(jobScores.profileId, profileId), eq(jobScores.jobId, jobs.id)))
       .leftJoin(jobFeedback, and(eq(jobFeedback.profileId, profileId), eq(jobFeedback.jobId, jobs.id)))
-      .where(eq(jobs.id, jobId));
+      .where(and(eq(jobs.id, jobId), or(isNull(jobs.addedBy), eq(jobs.addedBy, req.auth!.userId))));
     if (!row) throw noJob();
     const body: JobDetail = {
       ...row,
@@ -154,7 +167,10 @@ export function jobRoutes({ db, now = () => new Date() }: JobDeps): Router {
     const profileId = await ownProfileId(req);
     const jobId = jobIdOf(req);
     const { action } = JobFeedbackRequest.parse(req.body);
-    const [job] = await db.select({ id: jobs.id }).from(jobs).where(eq(jobs.id, jobId));
+    const [job] = await db
+      .select({ id: jobs.id })
+      .from(jobs)
+      .where(and(eq(jobs.id, jobId), or(isNull(jobs.addedBy), eq(jobs.addedBy, req.auth!.userId))));
     if (!job) throw noJob();
     await db
       .insert(jobFeedback)
@@ -167,6 +183,49 @@ export function jobRoutes({ db, now = () => new Date() }: JobDeps): Router {
     const profileId = await ownProfileId(req);
     await db.delete(jobFeedback).where(and(eq(jobFeedback.profileId, profileId), eq(jobFeedback.jobId, jobIdOf(req))));
     res.status(204).end();
+  });
+
+  const unavailable = () => new HttpError(503, 'unavailable', 'Jobs can’t be searched right now. Try again later.');
+
+  // "Only when I ask": the refresh button asks for a ranking now. Scores are kept, so only new jobs cost a call.
+  router.post('/profiles/:id/jobs/rank', async (req, res) => {
+    const profileId = await ownProfileId(req);
+    if (!sendJob) throw unavailable();
+    await takeAllowance(db, req.auth!.userId, 'searches');
+    await sendJob('jobs.rank', { profileId });
+    res.status(202).end();
+  });
+
+  // "Pages I visit": the job on the person's tab, theirs alone, saved, and scored by the worker shortly.
+  router.post('/profiles/:id/jobs/from-page', async (req, res) => {
+    const profileId = await ownProfileId(req);
+    if (!sendJob) throw unavailable();
+    const userId = req.auth!.userId;
+    const input = PageJobRequest.parse(req.body);
+    const company = input.company || new URL(input.url).hostname.replace(/^www\./, '');
+    const fields = {
+      url: input.url,
+      applyUrl: input.url,
+      title: input.title,
+      company,
+      location: input.location,
+      remote: /\bremote\b/i.test(input.location),
+      description: input.description,
+      lastSeenAt: now(),
+      dedupeKey: dedupeKey({ company, title: input.title, location: input.location }),
+      embedding: null,
+    };
+    const [job] = await db
+      .insert(jobs)
+      .values({ source: 'page', externalId: `${userId}:${input.url}`, addedBy: userId, ...fields })
+      .onConflictDoUpdate({ target: [jobs.source, jobs.externalId], set: fields })
+      .returning({ id: jobs.id });
+    await db
+      .insert(jobFeedback)
+      .values({ profileId, jobId: job!.id, action: 'saved' })
+      .onConflictDoUpdate({ target: [jobFeedback.profileId, jobFeedback.jobId], set: { action: 'saved' } });
+    await sendJob('jobs.page-saved', { profileId });
+    res.status(201).json({ jobId: job!.id } satisfies PageJobSaved);
   });
 
   return router;

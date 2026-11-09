@@ -1,6 +1,6 @@
 import { EMPTY_PROFILE_DATA, type NewJob, type ProfileData } from '@job-seeker/contracts';
 import { dedupeKey } from '@job-seeker/core';
-import { createDatabase, type Database, schema, startQueue } from '@job-seeker/db';
+import { createDatabase, type Database, saveSettings, schema, startQueue } from '@job-seeker/db';
 import { createTestDatabase, postgresAvailable, type TestDatabase } from '@job-seeker/db/testing';
 import type { Embedder } from '@job-seeker/embeddings';
 import { mastraModel } from '@job-seeker/llm';
@@ -301,7 +301,10 @@ describe.skipIf(!available)('jobs (Postgres)', () => {
   }
 
   /** A job at this angle from the profile: smaller is nearer. */
-  async function jobAt(angle: number, over: Partial<NewJob> & { lastSeenAt?: Date } = {}) {
+  async function jobAt(
+    angle: number,
+    over: Partial<NewJob> & { lastSeenAt?: Date; addedBy?: string; createdAt?: Date } = {},
+  ) {
     const job = newJob(over);
     const [row] = await database.db
       .insert(jobs)
@@ -311,6 +314,8 @@ describe.skipIf(!available)('jobs (Postgres)', () => {
         dedupeKey: dedupeKey(job),
         embedding: vectorAt(angle),
         lastSeenAt: over.lastSeenAt ?? new Date(),
+        addedBy: over.addedBy ?? null,
+        createdAt: over.createdAt ?? new Date(),
       })
       .returning({ id: jobs.id });
     return row!.id;
@@ -375,6 +380,42 @@ describe.skipIf(!available)('jobs (Postgres)', () => {
         const { rows: stored } = await client.query(`select t::text as row from mastra."${name}" t`);
         expect(JSON.stringify(stored)).not.toContain('Xero');
       }
+      await mastra.close();
+    });
+
+    it('keeps to the person’s sources and job age, never another’s saved pages, and always their own', async () => {
+      const profileId = await profileFor(person);
+      const [{ userId }] = (await database.db
+        .select({ userId: profiles.userId })
+        .from(profiles)
+        .where(eq(profiles.id, profileId))) as [{ userId: string }];
+      const [other] = await database.db
+        .insert(users)
+        .values({ email: `${crypto.randomUUID()}@example.com` })
+        .returning();
+      await saveSettings(database.db, userId, {
+        sources: { jsearch: true, adzuna: false, boards: true, pages: true },
+        search: 'manual',
+        alertScore: null,
+        maxJobAgeDays: 7,
+      });
+      // Nearer than the one kept, so they would push it out if they weren't left out.
+      const left = [
+        await jobAt(0.08, { source: 'adzuna' }),
+        await jobAt(0.08, { source: 'jsearch', createdAt: new Date(Date.now() - 10 * 86_400_000) }),
+        await jobAt(0.08, { source: 'page', addedBy: other!.id }),
+      ];
+      for (let i = 0; i < SHORTLIST_SIZE - 2; i++) await jobAt(0.05, { source: 'greenhouse' });
+      const kept = await jobAt(0.1, { source: 'jsearch' });
+      // Far from the profile, but asked for.
+      const page = await jobAt(1.4, { source: 'page', addedBy: userId });
+
+      const { mastra } = setup();
+      expect(await mastra.rankJobs!(profileId)).toMatchObject({ shortlisted: SHORTLIST_SIZE, failed: 0 });
+      const scored = new Set((await scoresOf(profileId)).map((s) => s.jobId));
+      expect(scored.has(kept)).toBe(true);
+      expect(scored.has(page)).toBe(true);
+      for (const id of left) expect(scored.has(id)).toBe(false);
       await mastra.close();
     });
 

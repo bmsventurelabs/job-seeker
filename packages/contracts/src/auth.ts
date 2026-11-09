@@ -31,10 +31,18 @@ export const TokenResponse = z.object({
 });
 export type TokenResponse = z.infer<typeof TokenResponse>;
 
+/** The privacy policy's date. A new version is agreed to again. */
+export const PRIVACY_POLICY_VERSION = '2026-11-09';
+
 export const MeResponse = z.object({
   id: z.uuid(),
   email: z.string(),
   name: z.string().nullable(),
   avatarUrl: z.string().nullable(),
+  /** Agreed to this version of the privacy policy. Nothing else works until they have. */
+  consented: z.boolean(),
 });
+
+/** POST /me/consent: agreeing to the privacy policy, transfer abroad included. */
+export const ConsentRequest = z.object({ version: z.literal(PRIVACY_POLICY_VERSION) });
 export type MeResponse = z.infer<typeof MeResponse>;

@@ -6,7 +6,7 @@ import { type Db, schema } from '@job-seeker/db';
 import type { Storage } from '@job-seeker/storage';
 import { eq } from 'drizzle-orm';
 
-const { jobs, jobScores, oauthAccounts, profiles, users } = schema;
+const { jobs, jobScores, oauthAccounts, profiles, subscriptions, users } = schema;
 
 const DAY_MS = 86_400_000;
 
@@ -133,6 +133,13 @@ export const SEEDED_CV_NAME = 'Thandi Nkosi CV.pdf';
 export async function seedJobs(db: Db, storage: Storage, pagesUrl: string): Promise<void> {
   const [user] = await db.insert(users).values({ email: 'e2e@example.com', name: 'E2E' }).returning();
   await db.insert(oauthAccounts).values({ provider: 'google', providerUserId: 'e2e', userId: user!.id });
+  // On the unlimited plan: the tests make several profiles and fill many forms. settings.spec.ts tries the free plan.
+  await db.insert(subscriptions).values({
+    userId: user!.id,
+    status: 'active',
+    token: 'e2e-subscription',
+    paidUntil: new Date(Date.now() + 30 * DAY_MS),
+  });
   const [profile] = await db
     .insert(profiles)
     .values({

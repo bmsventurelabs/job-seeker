@@ -1,7 +1,7 @@
 // The autofill assistant from docs/Job Seeker Extension UI.html: the form found and how much of it is filled, each
 // field's state, and the question the workflow is waiting on. The person reviews and presses Submit on the page.
 // Where the form asks for a cover letter, a card writes one for the job to review and edit first (the mockup has no
-// such card). "I submitted — add to tracker" comes with the tracker in Phase 4.
+// such card). Once the person has submitted on the page, "I submitted" adds the application to the tracker.
 import { type FormBuilder, type FormField, MAX_COVER_LETTER_CHARS } from '@job-seeker/contracts';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { browser } from 'wxt/browser';
@@ -130,6 +130,20 @@ export function AutofillScreen({ profileId, job, tabId, onBack, onSignedOut }: A
     else setError(reply.message);
   }
 
+  const [tracked, setTracked] = useState<'no' | 'saving' | 'yes'>('no');
+
+  async function submitted() {
+    setTracked('saving');
+    setError('');
+    const reply = await ask('applications.create', { jobId: job.id, profileId });
+    if (reply.ok) setTracked('yes');
+    else {
+      setTracked('no');
+      if (reply.code === 'signed_out') onSignedOut();
+      else setError(reply.message);
+    }
+  }
+
   async function answer(form: FormView, value: string, save: boolean) {
     setBusy(true);
     setError('');
@@ -182,6 +196,15 @@ export function AutofillScreen({ profileId, job, tabId, onBack, onSignedOut }: A
         )}
       </main>
       <div className="detail-foot">
+        {tracked === 'yes' ? (
+          <p className="small center tracked" role="status">
+            ✓ Added to your tracker
+          </p>
+        ) : (
+          <button className="primary" disabled={tracked === 'saving'} onClick={() => void submitted()}>
+            {tracked === 'saving' ? 'Adding…' : 'I submitted — add to tracker'}
+          </button>
+        )}
         <p className="small muted center">
           {view?.status === 'form' && (view.builder === 'workday' || view.builder === 'pnet')
             ? 'Review each page, then continue on the page. Job Seeker fills the next one.'

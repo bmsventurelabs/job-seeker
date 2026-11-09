@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSession } from './session';
 
-const USER = { id: '6f1e0c52-3b1a-4c8e-9a55-0b6f9a2d1c11', email: 'a@example.com', name: null, avatarUrl: null };
+const USER = {
+  id: '6f1e0c52-3b1a-4c8e-9a55-0b6f9a2d1c11',
+  email: 'a@example.com',
+  name: null,
+  avatarUrl: null,
+  consented: true,
+};
 const tokens = (n: number) => ({ accessToken: `access-${n}`, expiresIn: 900, refreshToken: `refresh-${n}` });
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 

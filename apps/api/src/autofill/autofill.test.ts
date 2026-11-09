@@ -9,6 +9,7 @@ import { pino } from 'pino';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import { createApp } from '../app';
+import { CONSENTED } from '../test-consent';
 import { AccessTokens } from '../auth/tokens';
 import { createMastra } from '../mastra';
 import type { FormFillerOutput } from '../mastra/autofill';
@@ -107,7 +108,7 @@ describe.skipIf(!available)('autofill (Postgres)', () => {
   async function signIn() {
     const [user] = await database.db
       .insert(users)
-      .values({ email: `${crypto.randomUUID()}@example.com` })
+      .values({ email: `${crypto.randomUUID()}@example.com`, ...CONSENTED })
       .returning();
     const [profile] = await database.db
       .insert(profiles)

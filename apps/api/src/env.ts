@@ -24,6 +24,12 @@ const Env = z
     GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
     // Claude, for the form-filler. Without it, autofill asks the person what their saved answers don't cover.
     ANTHROPIC_API_KEY: z.string().min(1).optional(),
+    // PayFast, for the unlimited plan: upgrading answers 503 until all three are set. PAYFAST_SANDBOX=true for
+    // sandbox.payfast.co.za.
+    PAYFAST_MERCHANT_ID: z.string().min(1).optional(),
+    PAYFAST_MERCHANT_KEY: z.string().min(1).optional(),
+    PAYFAST_PASSPHRASE: z.string().min(1).optional(),
+    PAYFAST_SANDBOX: z.stringbool().default(false),
     // The extensions a sign-in may hand its code to, comma-separated.
     EXTENSION_IDS: z
       .string()
@@ -41,6 +47,14 @@ const Env = z
         code: 'custom',
         path: ['GOOGLE_CLIENT_ID'],
         message: 'set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither',
+      });
+    }
+    const payfast = [env.PAYFAST_MERCHANT_ID, env.PAYFAST_MERCHANT_KEY, env.PAYFAST_PASSPHRASE].filter(Boolean).length;
+    if (payfast !== 0 && payfast !== 3) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['PAYFAST_MERCHANT_ID'],
+        message: 'set PAYFAST_MERCHANT_ID, PAYFAST_MERCHANT_KEY and PAYFAST_PASSPHRASE together, or none',
       });
     }
   })

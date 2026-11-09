@@ -18,6 +18,12 @@ server {
     default_type text/plain;
     return 200 "ok";
   }
+  # The privacy policy, linked from the extension's sign-in and the Web Store listing.
+  location = /privacy {
+    include /etc/nginx/security-headers.conf;
+    add_header Cache-Control "no-cache" always;
+    try_files /privacy.html =404;
+  }
   # Anything else lands on the home page.
   location / {
     include /etc/nginx/security-headers.conf;

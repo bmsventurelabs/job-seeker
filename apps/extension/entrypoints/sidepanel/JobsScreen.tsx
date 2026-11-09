@@ -1,9 +1,12 @@
-import { JOB_LIST_FILTERS, type JobList, type JobSummary, type Profile } from '@job-seeker/contracts';
+import { JOB_LIST_FILTERS, type JobList, type JobSummary, type Profile, type Settings } from '@job-seeker/contracts';
 import { type MouseEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { browser } from 'wxt/browser';
 import { ask } from '@/lib/ask';
 import { jobPlace, joined, postedAgo, sourceLabel } from '@/lib/job-display';
+import { pageJob, type RawPage, readPage } from '@/lib/page-job';
 import { JobDetailScreen } from './JobDetailScreen';
 import { AppHeader, Notice, RefreshIcon } from './parts';
+import { ANY_SITE } from './SettingsScreen';
 
 type Filter = (typeof JOB_LIST_FILTERS)[number];
 
@@ -29,6 +32,9 @@ export function JobsScreen({ profile, footer, onSignedOut }: JobsScreenProps) {
   const [loading, setLoading] = useState<'page' | 'more' | null>('page');
   const [error, setError] = useState('');
   const [openJobId, setOpenJobId] = useState<string | null>(null);
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
 
   // Only the answer to the latest request counts: an older one is for a tab no longer showing.
   const latest = useRef(0);
@@ -63,6 +69,56 @@ export function JobsScreen({ profile, footer, onSignedOut }: JobsScreenProps) {
   useEffect(() => {
     void load('all');
   }, [load]);
+
+  useEffect(() => {
+    void ask('settings.get').then((reply) => reply.ok && setSettings(reply.data));
+  }, []);
+
+  /** Refresh. With "Only when I ask", it asks for a search too: scores arrive once the worker has run. */
+  async function refresh() {
+    setNote('');
+    if (settings?.search === 'manual') {
+      const reply = await ask('jobs.rank', { profileId: profile.id });
+      if (!reply.ok) {
+        if (reply.code === 'signed_out') onSignedOut();
+        else setNote(reply.message);
+        return;
+      }
+      setNote('Searching. New matches show here in a few minutes.');
+    }
+    reload(filter);
+  }
+
+  /** "Pages I visit": reads the job on this window's tab and saves it, for the worker to score. */
+  async function saveFromTab() {
+    setNote('');
+    setBusy(true);
+    try {
+      const [tab] = await browser.tabs.query({ active: true, lastFocusedWindow: true });
+      if (!(await browser.permissions.contains(ANY_SITE)) && !(await browser.permissions.request(ANY_SITE))) {
+        setNote('Job Seeker can only save jobs from your tabs once you allow it to read them.');
+        return;
+      }
+      if (tab?.id === undefined || !tab.url || !/^https?:/.test(tab.url)) {
+        setNote('Open a job ad in this window first.');
+        return;
+      }
+      const [result] = await browser.scripting
+        .executeScript({ target: { tabId: tab.id }, func: readPage })
+        .catch(() => []);
+      const job = result?.result ? pageJob(result.result as RawPage) : null;
+      if (!job) {
+        setNote('There’s no job ad on that page that Job Seeker can read.');
+        return;
+      }
+      const reply = await ask('jobs.fromPage', { profileId: profile.id, job });
+      if (reply.ok) setNote(`Saved “${job.title}”. It’s scored in a minute or two, then shows under Saved.`);
+      else if (reply.code === 'signed_out') onSignedOut();
+      else setNote(reply.message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   function reload(chosen: Filter) {
     setFilter(chosen);
@@ -112,7 +168,11 @@ export function JobsScreen({ profile, footer, onSignedOut }: JobsScreenProps) {
                 {counts ? ` ${counts[id]}` : ''}
               </button>
             ))}
-            <button className="icon refresh" aria-label="Refresh jobs" onClick={() => reload(filter)}>
+            <button
+              className="icon refresh"
+              aria-label={settings?.search === 'manual' ? 'Search for jobs now' : 'Refresh jobs'}
+              onClick={() => void refresh()}
+            >
               <RefreshIcon />
             </button>
           </div>
@@ -120,6 +180,16 @@ export function JobsScreen({ profile, footer, onSignedOut }: JobsScreenProps) {
             <span className="summary">
               {counts.all} {counts.all === 1 ? 'job' : 'jobs'} · best fit first
             </span>
+          )}
+          {settings?.sources.pages && (
+            <button className="secondary compact save-page" disabled={busy} onClick={() => void saveFromTab()}>
+              {busy ? 'Reading the page…' : 'Save job from this tab'}
+            </button>
+          )}
+          {note && (
+            <p className="small muted" role="status">
+              {note}
+            </p>
           )}
         </div>
         <main className="content" ref={scroller}>

@@ -2,13 +2,22 @@
 // parallel → save scores. Scores last until the profile or the job changes, so a run only pays for jobs new to the profile.
 import { createHash } from 'node:crypto';
 import { JobTier, type ProfileData } from '@job-seeker/contracts';
-import { adjustScore, clampScore, jobFits, jobText, MAX_JOB_AGE_DAYS, scoringProfile, tierFor } from '@job-seeker/core';
-import { DAILY_AI_CALLS, type Db, schema, takeAiCall } from '@job-seeker/db';
+import {
+  adjustScore,
+  clampScore,
+  jobFits,
+  jobText,
+  MAX_JOB_AGE_DAYS,
+  scoringProfile,
+  sourcesFor,
+  tierFor,
+} from '@job-seeker/core';
+import { DAILY_AI_CALLS, type Db, loadSettings, schema, takeAiCall } from '@job-seeker/db';
 import { JOB_SCORER_INSTRUCTIONS, scorerJobPrompt, scorerProfilePrompt } from '@job-seeker/llm';
 import { Agent } from '@mastra/core/agent';
 import type { MastraModelConfig } from '@mastra/core/llm';
 import { createStep, createWorkflow } from '@mastra/core/workflows';
-import { and, eq, gt, inArray, isNotNull, ne, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { eachLimited } from '../jobs/sources';
 
@@ -94,8 +103,19 @@ async function loadProfile(db: Db, profileId: string) {
   return row;
 }
 
-/** Step 1: what the person could take, leaving out what they've said isn't for them. */
-export async function filterJobs(db: Db, profileId: string, data: ProfileData, now: Date): Promise<string[]> {
+/**
+ * Step 1: what the person could take, leaving out what they've said isn't for them, the sources they've switched off,
+ * jobs older than they want to see, and pages other people saved.
+ */
+export async function filterJobs(
+  db: Db,
+  profile: { id: string; userId: string; data: ProfileData },
+  now: Date,
+): Promise<string[]> {
+  const settings = await loadSettings(db, profile.userId);
+  const sources = sourcesFor(settings.sources);
+  if (sources.length === 0) return [];
+  const profileId = profile.id;
   const candidates = await db
     .select({ id: jobs.id, title: jobs.title, location: jobs.location })
     .from(jobs)
@@ -108,14 +128,25 @@ export async function filterJobs(db: Db, profileId: string, data: ProfileData, n
         isNotNull(jobs.embedding),
         sql`${jobFeedback.jobId} is null`,
         gt(jobs.lastSeenAt, new Date(now.getTime() - MAX_JOB_AGE_DAYS * 86_400_000)),
+        // Age from when Job Seeker first found it: boards keep real, open jobs listed for months after posting.
+        gt(jobs.createdAt, new Date(now.getTime() - settings.maxJobAgeDays * 86_400_000)),
+        inArray(jobs.source, sources),
+        or(isNull(jobs.addedBy), eq(jobs.addedBy, profile.userId)),
       ),
     );
-  return candidates.filter((job) => jobFits(job, data, now)).map((job) => job.id);
+  return candidates.filter((job) => jobFits(job, profile.data, now)).map((job) => job.id);
 }
 
-/** Step 2: the nearest to the profile. An exact sort, over what the filters left. */
+/**
+ * Step 2: the nearest to the profile, an exact sort over what the filters left. A job the person saved from a page is
+ * always kept: they asked for it.
+ */
 export async function shortlistJobs(db: Db, profileId: string, jobIds: string[]): Promise<string[]> {
   if (jobIds.length === 0) return [];
+  const pages = await db
+    .select({ id: jobs.id })
+    .from(jobs)
+    .where(and(inArray(jobs.id, jobIds), eq(jobs.source, 'page')));
   const rows = await db
     .select({ id: jobs.id })
     .from(jobs)
@@ -125,7 +156,7 @@ export async function shortlistJobs(db: Db, profileId: string, jobIds: string[])
       jobs.id,
     )
     .limit(SHORTLIST_SIZE);
-  return rows.map((row) => row.id);
+  return [...new Set([...rows.map((row) => row.id), ...pages.map((row) => row.id)])];
 }
 
 /** Step 4: re-applies feedback to every score of the profile, so it needs no new AI call. */
@@ -192,7 +223,7 @@ export function createRankJobs({ db, agent, dailyAiCalls = DAILY_AI_CALLS, now =
       const profile = await loadProfile(db, profileId);
       // Deleted while queued, or nothing to match on yet.
       if (!profile?.embedded) return { profileId, jobIds: [] };
-      return { profileId, jobIds: await filterJobs(db, profileId, profile.data, now()) };
+      return { profileId, jobIds: await filterJobs(db, { id: profileId, ...profile }, now()) };
     },
   });
 

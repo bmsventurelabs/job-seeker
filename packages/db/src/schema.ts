@@ -1,6 +1,16 @@
 // Users and sessions from the auth module, then the app tables from the architecture plan's data model, which arrive
 // with the phases that use them. pg-boss and Mastra keep their own tables in the `pgboss` and `mastra` schemas.
-import type { CoreField, JobFeedbackAction, JobSource, JobTier, ParseStatus, ProfileData } from '@job-seeker/contracts';
+import type {
+  ApplicationStatus,
+  CoreField,
+  SearchSchedule,
+  SettingsSources,
+  JobFeedbackAction,
+  JobSource,
+  JobTier,
+  ParseStatus,
+  ProfileData,
+} from '@job-seeker/contracts';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -29,6 +39,9 @@ export const users = pgTable('users', {
   email: text('email').notNull().unique(),
   name: text('name'),
   avatarUrl: text('avatar_url'),
+  /** When the person agreed to the privacy policy, and which version: the consent POPIA needs for the AI abroad. */
+  privacyConsentAt: timestamp('privacy_consent_at', { withTimezone: true }),
+  privacyPolicyVersion: text('privacy_policy_version'),
   createdAt: createdAt(),
 });
 
@@ -139,11 +152,14 @@ export const jobs = pgTable(
     dedupeKey: text('dedupe_key').notNull(),
     /** Null until embedded, and again when the job changes. */
     embedding: vector('embedding', { dimensions: EMBEDDING_DIMENSIONS }),
+    /** For a job saved from a page: the one person who sees it. Null for jobs every user shares. */
+    addedBy: uuid('added_by').references(() => users.id, { onDelete: 'cascade' }),
     createdAt: createdAt(),
   },
   (t) => [
     uniqueIndex('jobs_source_external_id_idx').on(t.source, t.externalId),
     index('jobs_dedupe_key_idx').on(t.dedupeKey),
+    index('jobs_added_by_idx').on(t.addedBy),
   ],
 );
 
@@ -217,6 +233,85 @@ export const usage = pgTable(
     day: date('day').notNull(),
     aiCalls: integer('ai_calls').notNull().default(0),
     searches: integer('searches').notNull().default(0),
+    /** The free plan's daily limits (FREE_LIMITS): counted for everyone, enforced only on the free plan. */
+    autofills: integer('autofills').notNull().default(0),
+    coverLetters: integer('cover_letters').notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.userId, t.day] })],
 );
+
+/**
+ * The unlimited plan, paid monthly through PayFast. A row is made when the person starts a checkout; PayFast's
+ * notifications fill in the rest. The plan is unlimited while paidUntil is ahead: each monthly payment moves it on, so a
+ * failed payment simply lets it run out.
+ */
+export const subscriptions = pgTable(
+  'subscriptions',
+  {
+    /** Sent to PayFast as m_payment_id, and back in every notification. */
+    id: id(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    status: text('status').$type<'pending' | 'active' | 'cancelled'>().notNull().default('pending'),
+    /** PayFast's id for the subscription, from the first notification: what cancelling needs. */
+    token: text('token'),
+    paidUntil: timestamp('paid_until', { withTimezone: true }),
+    /** The last payment counted (pf_payment_id): PayFast sends a notification again until it gets a 200. */
+    lastPaymentId: text('last_payment_id'),
+    createdAt: createdAt(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [index('subscriptions_user_id_idx').on(t.userId)],
+);
+
+/** The tracker. Kept when the job or profile it was made with is gone: it is the person's record of applying. */
+export const applications = pgTable(
+  'applications',
+  {
+    id: id(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    profileId: uuid('profile_id').references(() => profiles.id, { onDelete: 'set null' }),
+    jobId: uuid('job_id').references(() => jobs.id, { onDelete: 'set null' }),
+    /** Copied from the job, or typed in: the row stands on its own. */
+    title: text('title').notNull(),
+    company: text('company').notNull(),
+    url: text('url'),
+    status: text('status').$type<ApplicationStatus>().notNull().default('applied'),
+    appliedAt: date('applied_at').notNull(),
+    followUpOn: date('follow_up_on'),
+    notes: text('notes').notNull().default(''),
+    /** The letter sent with it, copied from the profile's when it was added. */
+    coverLetterPath: text('cover_letter_path'),
+    createdAt: createdAt(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    index('applications_user_id_idx').on(t.userId),
+    uniqueIndex('applications_user_job_idx').on(t.userId, t.jobId),
+  ],
+);
+
+/** The settings screen's choices; no row means the defaults (DEFAULT_SETTINGS). */
+export const userSettings = pgTable('user_settings', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  sources: jsonb('sources').$type<SettingsSources>().notNull(),
+  search: text('search').$type<SearchSchedule>().notNull(),
+  /** Null: no notifications for new jobs. */
+  alertScore: integer('alert_score'),
+  maxJobAgeDays: integer('max_job_age_days').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+});

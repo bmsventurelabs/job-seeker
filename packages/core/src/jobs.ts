@@ -66,7 +66,7 @@ export function dedupeKey(job: Pick<NewJob, 'company' | 'title' | 'location'>): 
 }
 
 /** Whose copy of a job to keep: boards link to the real form and give the whole ad; Adzuna gives only a snippet. */
-const SOURCE_ORDER: JobSource[] = ['greenhouse', 'lever', 'ashby', 'jsearch', 'adzuna'];
+const SOURCE_ORDER: JobSource[] = ['greenhouse', 'lever', 'ashby', 'jsearch', 'adzuna', 'page'];
 
 /** Keeps one job per key, preferring the better source. */
 export function dedupeJobs<T extends NewJob>(jobs: T[]): T[] {

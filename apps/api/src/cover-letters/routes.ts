@@ -4,6 +4,7 @@ import { type Db, schema } from '@job-seeker/db';
 import type { Storage } from '@job-seeker/storage';
 import { and, eq } from 'drizzle-orm';
 import { type Request, Router } from 'express';
+import { takeAllowance } from '../billing/limits';
 import { HttpError } from '../errors';
 import type { CoverLetterWriter } from '../mastra/writer';
 
@@ -18,7 +19,7 @@ export interface CoverLetterDeps {
 
 /** Where a profile's letter for a job is kept: under the profile, so deleting it deletes them. */
 export const coverLetterPrefix = (userId: string, profileId: string) => `cover/${userId}/${profileId}/`;
-const keyFor = (userId: string, profileId: string, jobId: string) =>
+export const coverLetterKey = (userId: string, profileId: string, jobId: string) =>
   `${coverLetterPrefix(userId, profileId)}${jobId}.txt`;
 const TEXT = 'text/plain; charset=utf-8';
 
@@ -39,7 +40,7 @@ export function coverLetterRoutes({ db, storage, write }: CoverLetterDeps): Rout
     if (!profile) throw new HttpError(404, 'not_found', 'No such profile');
     const [job] = await db.select({ id: jobs.id }).from(jobs).where(eq(jobs.id, jobId));
     if (!job) throw new HttpError(404, 'not_found', 'No such job');
-    return { userId, profileId: profile.id, key: keyFor(userId, profile.id, job.id) };
+    return { userId, profileId: profile.id, key: coverLetterKey(userId, profile.id, job.id) };
   }
 
   router.post('/profiles/:id/cover-letter', async (req, res) => {
@@ -53,6 +54,8 @@ export function coverLetterRoutes({ db, storage, write }: CoverLetterDeps): Rout
       }
     }
     if (!write) throw new HttpError(503, 'unavailable', 'Cover letters can’t be written right now.');
+    // A letter already kept costs nothing; a new one counts against the free plan's day.
+    await takeAllowance(db, userId, 'coverLetters');
     const result = await write({ userId, profileId, jobId: input.jobId });
     if (!result.ok && result.reason === 'capped') {
       throw new HttpError(429, 'rate_limited', 'You’ve used today’s AI allowance. Try again tomorrow.');

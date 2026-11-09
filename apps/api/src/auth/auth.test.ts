@@ -9,6 +9,7 @@ import { createMastra } from '../mastra';
 import { mastraRoutes } from '../mastra/routes';
 import { pkceChallenge } from './crypto';
 import type { GoogleAuth, GoogleIdentity } from './google';
+import { ErrorResponse, PRIVACY_POLICY_VERSION } from '@job-seeker/contracts';
 
 const available = await postgresAvailable();
 const EXTENSION = 'a'.repeat(32);
@@ -85,6 +86,15 @@ describe.skipIf(!available)('sign-in and Mastra (Postgres)', () => {
 
   const bearer = (accessToken: string) => ({ authorization: `Bearer ${accessToken}` });
 
+  /** Signed in, and agreed to the privacy policy, as the panel asks before anything else. */
+  async function consentedSignIn() {
+    const tokens = await signIn();
+    expect((await post('/me/consent', { version: PRIVACY_POLICY_VERSION }, bearer(tokens.accessToken))).status).toBe(
+      204,
+    );
+    return tokens;
+  }
+
   it('answers /healthz with no sign-in', async () => {
     const res = await get('/healthz');
     expect(await res.json()).toEqual({ ok: true, service: 'api', version: 'test', db: 'ok' });
@@ -115,6 +125,25 @@ describe.skipIf(!available)('sign-in and Mastra (Postgres)', () => {
     const { accessToken } = await signIn();
     const res = await get('/me', bearer(accessToken));
     expect(await res.json()).toMatchObject({ email: 'ada@example.com', name: 'Ada' });
+  });
+
+  it('asks for consent to the privacy policy before anything else, but lets the person leave without it', async () => {
+    const before = who;
+    who = { ...who, sub: 'consent', email: 'grace@example.com' };
+    try {
+      const { accessToken } = await signIn();
+      expect(await (await get('/me', bearer(accessToken))).json()).toMatchObject({ consented: false });
+      const blocked = await get('/profiles', bearer(accessToken));
+      expect(blocked.status).toBe(403);
+      expect(ErrorResponse.parse(await blocked.json()).error.code).toBe('consent_required');
+      expect((await post('/me/consent', { version: '2020-01-01' }, bearer(accessToken))).status).toBe(400);
+      expect((await post('/me/consent', { version: PRIVACY_POLICY_VERSION }, bearer(accessToken))).status).toBe(204);
+      expect(await (await get('/me', bearer(accessToken))).json()).toMatchObject({ consented: true });
+      // Past the gate: this app has no profile routes mounted, so the next stop is a 404, not a 403.
+      expect((await get('/profiles', bearer(accessToken))).status).toBe(404);
+    } finally {
+      who = before;
+    }
   });
 
   it('burns a login code on a wrong verifier, and never accepts it twice', async () => {
@@ -155,7 +184,7 @@ describe.skipIf(!available)('sign-in and Mastra (Postgres)', () => {
     });
 
     it('runs the workflow for the signed-in user and stores the run in Postgres', async () => {
-      const { accessToken } = await signIn();
+      const { accessToken } = await consentedSignIn();
       const me = (await (await get('/me', bearer(accessToken))).json()) as { id: string };
       const res = await post(PING, { inputData: {} }, bearer(accessToken));
       expect(res.status).toBe(200);
@@ -169,7 +198,7 @@ describe.skipIf(!available)('sign-in and Mastra (Postgres)', () => {
     });
 
     it('takes the user from the token, whatever the client claims', async () => {
-      const { accessToken } = await signIn();
+      const { accessToken } = await consentedSignIn();
       const me = (await (await get('/me', bearer(accessToken))).json()) as { id: string };
       const forged = await post(
         `${PING}?requestContext=${encodeURIComponent(JSON.stringify({ userId: 'query' }))}`,
@@ -180,7 +209,7 @@ describe.skipIf(!available)('sign-in and Mastra (Postgres)', () => {
     });
 
     it('hides the rest of Mastra’s routes, which would show other users’ runs', async () => {
-      const { accessToken } = await signIn();
+      const { accessToken } = await consentedSignIn();
       for (const path of ['/mastra/workflows', '/mastra/workflows/ping/runs', '/mastra/agents', '/mastra/logs']) {
         expect((await get(path, bearer(accessToken))).status, path).toBe(404);
       }

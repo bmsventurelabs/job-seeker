@@ -5,7 +5,7 @@
     "build": {
       "dependsOn": ["^build"],
       "outputs": ["dist/**", "out/**", ".output/**"],
-      "passThroughEnv": ["WXT_API_URL"]
+      "passThroughEnv": ["WXT_API_URL", "WXT_SITE_URL"]
     },
     "dev": {
       "cache": false,

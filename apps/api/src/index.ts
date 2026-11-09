@@ -5,6 +5,7 @@ import { flushSentry, sentryLogHooks, startSentry } from '@job-seeker/observabil
 import { createStorage } from '@job-seeker/storage';
 import { pino } from 'pino';
 import { createApp } from './app';
+import { type BillingDeps, subscriptionCanceller } from './billing/routes';
 import { googleAuth } from './auth/google';
 import { loadEnv } from './env';
 import { createMastra } from './mastra';
@@ -82,6 +83,19 @@ const google =
     : undefined;
 
 if (!stopping) {
+  const billing: BillingDeps = {
+    db: database.db,
+    publicUrl: env.PUBLIC_URL,
+    payfast:
+      env.PAYFAST_MERCHANT_ID && env.PAYFAST_MERCHANT_KEY && env.PAYFAST_PASSPHRASE
+        ? {
+            merchantId: env.PAYFAST_MERCHANT_ID,
+            merchantKey: env.PAYFAST_MERCHANT_KEY,
+            passphrase: env.PAYFAST_PASSPHRASE,
+            sandbox: env.PAYFAST_SANDBOX,
+          }
+        : undefined,
+  };
   const server = (open.server = createApp({
     logger,
     version,
@@ -95,9 +109,12 @@ if (!stopping) {
     },
     mastra,
     profiles: { db: database.db, storage, sendJob: queue.send },
-    jobs: { db: database.db },
+    jobs: { db: database.db, sendJob: queue.send },
     autofill: { db: database.db, runs: ai.autofill },
     coverLetters: storage && { db: database.db, storage, write: ai.writeCoverLetter },
+    settings: { db: database.db, storage, cancelSubscription: subscriptionCanceller(billing) },
+    billing,
+    applications: storage && { db: database.db, storage, writeFollowUp: ai.writeFollowUp },
   }).listen(env.PORT, () => {
     logger.info({ port: env.PORT, version, publicUrl: env.PUBLIC_URL, google: !!google }, 'api listening');
   }));

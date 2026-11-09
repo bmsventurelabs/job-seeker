@@ -1,14 +1,16 @@
-import { createDatabase, deleteSpentAuth, ping, schema, startQueue } from '@job-seeker/db';
+import { createDatabase, deleteSpentAuth, ping, RENEWAL_GRACE_DAYS, schema, startQueue } from '@job-seeker/db';
 import type { Embedder } from '@job-seeker/embeddings';
 import type { Storage } from '@job-seeker/storage';
 import type { MastraModelConfig } from '@mastra/core/llm';
-import { eq, isNotNull, sql } from 'drizzle-orm';
+import type { SearchSchedule } from '@job-seeker/contracts';
+import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import type { Logger } from 'pino';
 import type { SourceOptions } from './jobs/sources';
 import { createMastra } from './mastra';
+import { embedNewJobs } from './mastra/ingest-jobs';
 import { embedProfile, parseCvJob, safeError } from './profiles';
 
-const { jobScores, profiles } = schema;
+const { jobScores, profiles, subscriptions, userSettings } = schema;
 
 export interface Worker {
   /** The database answers (GET /healthz). */
@@ -114,13 +116,41 @@ export async function startWorker({
   // Every six hours, a little after the hour.
   await queue.schedule('jobs.ingest', '5 */6 * * *', {});
 
-  await queue.work('jobs.rank-all', async (_data, id) => {
-    const rows = await database.db.select({ id: profiles.id }).from(profiles).where(isNotNull(profiles.embedding));
+  /**
+   * Queues a ranking for every profile whose person searches on one of these schedules; no settings is "morning".
+   * `unlimitedOnly`: the afternoon search is the unlimited plan's (FREE_LIMITS), so it skips the free plan.
+   */
+  const rankFor = async (schedules: SearchSchedule[], id: string, { unlimitedOnly = false } = {}) => {
+    const paidAfter = new Date(Date.now() - RENEWAL_GRACE_DAYS * 86_400_000);
+    const rows = await database.db
+      .select({ id: profiles.id })
+      .from(profiles)
+      .leftJoin(userSettings, eq(userSettings.userId, profiles.userId))
+      .where(
+        and(
+          isNotNull(profiles.embedding),
+          schedules.includes('morning')
+            ? sql`(${userSettings.search} is null or ${inArray(userSettings.search, schedules)})`
+            : inArray(userSettings.search, schedules),
+          unlimitedOnly
+            ? sql`exists (select 1 from ${subscriptions} where ${subscriptions.userId} = ${profiles.userId} and ${subscriptions.paidUntil} > ${paidAfter})`
+            : undefined,
+        ),
+      );
     for (const row of rows) await queue.send('jobs.rank', { profileId: row.id });
-    logger.info({ jobId: id, profiles: rows.length }, 'ranking queued');
-  });
+    logger.info({ jobId: id, profiles: rows.length, schedules }, 'ranking queued');
+  };
+  await queue.work('jobs.rank-all', (_data, id) => rankFor(['morning', 'twice'], id));
   // 02:30 UTC, 04:30 in South Africa: after the night's fetch, with fresh scores by morning.
   await queue.schedule('jobs.rank-all', '30 2 * * *', {});
+  await queue.work('jobs.rank-afternoon', (_data, id) => rankFor(['twice'], id, { unlimitedOnly: true }));
+  // 12:30 UTC, 14:30 in South Africa: after the midday fetch.
+  await queue.schedule('jobs.rank-afternoon', '30 12 * * *', {});
+
+  await queue.work('jobs.page-saved', async ({ profileId }) => {
+    await embedNewJobs(database.db, embedder);
+    await queue.send('jobs.rank', { profileId });
+  });
 
   await queue.work('jobs.rank', async ({ profileId }, id) => {
     if (!mastra.rankJobs) {

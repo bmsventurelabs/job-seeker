@@ -8,6 +8,8 @@ import { eq } from 'drizzle-orm';
 import { pino } from 'pino';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../app';
+import { makeUnlimited } from '../test-billing';
+import { CONSENTED } from '../test-consent';
 import { AccessTokens } from '../auth/tokens';
 
 const available = await postgresAvailable();
@@ -74,11 +76,13 @@ describe.skipIf(!available)('profiles (Postgres)', () => {
     time = new Date();
   });
 
-  async function signIn() {
+  /** On the unlimited plan unless asked: these tests are about many profiles, which the free plan doesn't have. */
+  async function signIn({ free = false } = {}) {
     const [user] = await database.db
       .insert(schema.users)
-      .values({ email: `${crypto.randomUUID()}@example.com` })
+      .values({ email: `${crypto.randomUUID()}@example.com`, ...CONSENTED })
       .returning();
+    if (!free) await makeUnlimited(database.db, user!.id);
     const token = await new AccessTokens(SECRET, PUBLIC_URL).sign({
       userId: user!.id,
       sessionId: crypto.randomUUID(),
@@ -106,6 +110,18 @@ describe.skipIf(!available)('profiles (Postgres)', () => {
 
   it('needs sign-in', async () => {
     expect((await fetch(`${base}/profiles`)).status).toBe(401);
+  });
+
+  it('keeps the free plan to one profile', async () => {
+    const user = await signIn({ free: true });
+    await createProfile(user);
+    const res = await user.call('POST', '/profiles', { name: 'Second' });
+    expect(res.status).toBe(402);
+    expect(await errorCode(res)).toBe('plan_limit');
+    expect(await list(user)).toHaveLength(1);
+    await makeUnlimited(database.db, user.id);
+    await createProfile(user, 'Second');
+    expect(await list(user)).toHaveLength(2);
   });
 
   describe('many profiles, one active', () => {
@@ -368,7 +384,10 @@ describe.skipIf(!available)('profiles without a bucket (Postgres)', () => {
       const s = app.listen(0, () => resolve(s));
     });
     try {
-      const [user] = await database.db.insert(schema.users).values({ email: 'a@example.com' }).returning();
+      const [user] = await database.db
+        .insert(schema.users)
+        .values({ email: 'a@example.com', ...CONSENTED })
+        .returning();
       const token = await new AccessTokens(SECRET, PUBLIC_URL).sign({
         userId: user!.id,
         sessionId: crypto.randomUUID(),

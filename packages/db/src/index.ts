@@ -6,3 +6,5 @@ export * as schema from './schema';
 export { EMBEDDING_DIMENSIONS } from './schema';
 export * from './queue';
 export * from './usage';
+export * from './billing';
+export * from './settings';

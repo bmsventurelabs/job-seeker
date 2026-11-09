@@ -2,7 +2,9 @@
 // and Lever forms (e2e/pages, served by the test server). There is no model here, so every required question the
 // saved answers don't cover is asked: what the form-filler drafts is tested in apps/api.
 // Runs first: jobs.spec.ts ends by deleting the seeded profile.
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { addDays, southAfricanDay } from '@job-seeker/core';
 import { type BrowserContext, chromium, expect, type Page, test } from '@playwright/test';
 import { DEV_EXTENSION_ID } from '../playwright.config';
 
@@ -22,8 +24,9 @@ test.beforeAll(async () => {
   });
   page = await context.newPage();
   await page.goto(panel);
+  await page.getByRole('checkbox', { name: /I agree to the privacy policy/ }).check();
   await page.getByRole('button', { name: 'Sign in with Google' }).click();
-  await expect(page.getByText('e2e@example.com')).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
 });
 
 test.afterAll(() => context?.close());
@@ -114,6 +117,10 @@ test('fills a Greenhouse form from the profile, attaches the CV, and asks the re
   await expect(row('Cover Letter')).toContainText('Cover letter');
   await expect(page.getByText('9 / 12 fields')).toBeVisible();
   await shot('greenhouse-cover');
+
+  // Submitted on the page: into the tracker.
+  await page.getByRole('button', { name: 'I submitted — add to tracker' }).click();
+  await expect(page.getByText('✓ Added to your tracker')).toBeVisible();
   await backToJobs();
 });
 
@@ -338,6 +345,68 @@ test('says when the page has no form, and scans again', async () => {
   await backToJobs();
 });
 
+test('tracks what was submitted and what was added by hand: follow-ups, status, notes, export', async () => {
+  await page.getByRole('button', { name: 'Tracker' }).click();
+  const list = page.getByRole('list', { name: 'All applications' });
+  const item = (title: string) => list.getByRole('listitem').filter({ hasText: title });
+  const tile = (status: string) => page.locator(`.tile[data-status="${status}"] strong`);
+  await expect(item('Financial Accountant')).toContainText('Kitebird Labs');
+  await expect(item('Financial Accountant').getByRole('combobox')).toHaveValue('applied');
+  await expect(tile('applied')).toHaveText('1');
+  // A week to go before its follow-up.
+  await expect(page.locator('.due')).toHaveCount(0);
+
+  // Added by hand, three weeks after applying: its follow-up is due.
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByLabel('Role').fill('Bookkeeper');
+  await page.getByLabel('Company').fill('Protea Foods');
+  await page.getByLabel('Applied on').fill(addDays(southAfricanDay(), -21));
+  await page.getByRole('button', { name: 'Save' }).click();
+  const due = page.locator('.due');
+  await expect(due).toContainText('Protea Foods · Bookkeeper');
+  await expect(due).toContainText('Applied 21 days ago · no reply');
+  await expect(tile('applied')).toHaveText('2');
+  await shot('tracker');
+
+  // A follow-up email to copy and send.
+  await due.getByRole('button', { name: 'Draft email' }).click();
+  await page.getByRole('button', { name: 'Write follow-up email' }).click();
+  const email = page.getByRole('textbox', { name: 'Your follow-up email' });
+  await expect(email).toHaveValue(/I’m still keen on the role\.[\s\S]*Thandi Nkosi$/);
+  await page.getByRole('button', { name: 'Copy email' }).click();
+  await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible();
+  await shot('follow-up-email');
+  await page.getByRole('button', { name: 'Back to tracker' }).click();
+  await due.getByRole('button', { name: 'Mark done' }).click();
+  await expect(due).toHaveCount(0);
+
+  await item('Bookkeeper').getByRole('combobox').selectOption('interview');
+  await expect(tile('interview')).toHaveText('1');
+  await expect(tile('applied')).toHaveText('1');
+
+  // The submitted one kept its cover letter; notes are the person's.
+  await item('Financial Accountant').getByRole('button').click();
+  await page.getByRole('button', { name: 'Show the letter' }).click();
+  await expect(page.locator('.letter')).toContainText('four shops in Durban');
+  await page.getByLabel('Notes').fill('Spoke to Ms Dlamini, the recruiter.');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(item('Financial Accountant')).toBeVisible();
+
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export' }).click();
+  const csv = await readFile((await (await download).path())!, 'utf8');
+  expect(csv).toContain('Bookkeeper,Protea Foods,Interview,');
+  expect(csv).toContain('Financial Accountant,Kitebird Labs,Applied,');
+  expect(csv).toContain('Spoke to Ms Dlamini, the recruiter.');
+
+  await item('Bookkeeper').getByRole('button').click();
+  await page.getByRole('button', { name: 'Delete application' }).click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(item('Bookkeeper')).toHaveCount(0);
+  await expect(tile('interview')).toHaveText('0');
+  await page.getByRole('button', { name: 'Jobs', exact: true }).click();
+});
+
 test('fits the narrowest side panel', async () => {
   await page.setViewportSize({ width: 320, height: 900 });
   await autofill('Financial Accountant');
@@ -345,6 +414,12 @@ test('fits the narrowest side panel', async () => {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   expect(overflow).toBe(false);
   await shot('narrow');
+  await page.getByRole('button', { name: 'Back to job' }).click();
+  await page.getByRole('button', { name: 'Back to jobs' }).click();
+  await page.getByRole('button', { name: 'Tracker' }).click();
+  await expect(page.getByRole('list', { name: 'All applications' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
+  await shot('tracker-narrow');
+  await page.getByRole('button', { name: 'Jobs', exact: true }).click();
   await page.setViewportSize({ width: 400, height: 900 });
-  await backToJobs();
 });

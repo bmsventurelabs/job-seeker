@@ -8,6 +8,7 @@ import { createStorage } from '@job-seeker/storage';
 import express from 'express';
 import { pino } from 'pino';
 import { createApp } from './app';
+import { type BillingDeps, subscriptionCanceller } from './billing/routes';
 import { seedJobs, standInParse } from './e2e-seed';
 import { createMastra } from './mastra';
 import { mastraRoutes } from './mastra/routes';
@@ -30,7 +31,20 @@ const storage = createStorage({
 await storage.ensureBucket();
 await seedJobs(database.db, storage, `${publicUrl}/e2e-pages`);
 const parses = new Set<Promise<void>>();
+const STAND_IN_FOLLOW_UP =
+  'Subject: Following up on my application\n\nDear Hiring Manager,\n\nI’m still keen on the role.\n\nKind regards,\nThandi Nkosi';
 const STAND_IN_LETTER = 'Dear Hiring Manager,\n\nI kept the books for four shops.\n\nKind regards,\nThandi Nkosi';
+
+// PayFast's published sandbox merchant. The test posts PayFast's notification itself, signed as PayFast signs it;
+// where it comes from and PayFast's confirmation are stood in, and cancelling reaches no one.
+const billing: BillingDeps = {
+  db: database.db,
+  publicUrl,
+  payfast: { merchantId: '10000100', merchantKey: '46f0cd694581a', passphrase: 'jt7NOE43FZPn', sandbox: true },
+  isPayFast: () => true,
+  confirm: async () => true,
+  cancel: async () => {},
+};
 
 // The saved-down job pages autofill is tested on. They share the api's origin, which the extension may already read.
 const root = express();
@@ -64,13 +78,21 @@ root.use(
         return null;
       },
     },
-    jobs: { db: database.db },
+    // No worker here: a search asked for is accepted, and nothing more happens.
+    jobs: { db: database.db, sendJob: async () => null },
     autofill: { db: database.db, runs: ai.autofill },
     // A stand-in writer: the letter is the test's, signed as the real writer signs it.
     coverLetters: {
       db: database.db,
       storage,
       write: async () => ({ ok: true, text: STAND_IN_LETTER }),
+    },
+    settings: { db: database.db, storage, cancelSubscription: subscriptionCanceller(billing) },
+    billing,
+    applications: {
+      db: database.db,
+      storage,
+      writeFollowUp: async () => ({ ok: true, text: STAND_IN_FOLLOW_UP }),
     },
     mastra: await mastraRoutes(ai.mastra),
   }),
@@ -82,6 +104,7 @@ async function stop() {
   await Promise.allSettled(parses);
   await storage.deletePrefix('cv/').catch(() => 0);
   await storage.deletePrefix('cover/').catch(() => 0);
+  await storage.deletePrefix('applications/').catch(() => 0);
   await ai.close();
   await database.close();
   await testDb.drop();

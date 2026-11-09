@@ -12,8 +12,12 @@ export const Jobs = {
   'profile.embed': z.object({ profileId: z.uuid() }),
   // Every few hours: runs the ingest-jobs workflow.
   'jobs.ingest': z.object({}),
-  // Daily: queues jobs.rank for every profile with a vector.
+  // Every morning: queues jobs.rank for every profile with a vector whose person hasn't chosen "Only when I ask".
   'jobs.rank-all': z.object({}),
+  // Every afternoon: the same, for those who chose "Twice a day".
+  'jobs.rank-afternoon': z.object({}),
+  // A job saved from a page: embeds it, then ranks the profile, which always scores the person's saved pages.
+  'jobs.page-saved': z.object({ profileId: z.uuid() }),
   // Runs the rank-jobs workflow for one profile.
   'jobs.rank': z.object({ profileId: z.uuid() }),
 };

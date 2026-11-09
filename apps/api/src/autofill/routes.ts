@@ -3,6 +3,7 @@ import { type Db, schema } from '@job-seeker/db';
 import { and, eq } from 'drizzle-orm';
 import { Router } from 'express';
 import { z } from 'zod';
+import { takeAllowance } from '../billing/limits';
 import { HttpError } from '../errors';
 import type { AutofillRuns } from '../mastra/autofill';
 
@@ -33,6 +34,7 @@ export function autofillRoutes({ db, runs }: AutofillRouteDeps): Router {
       : [];
     if (!profile) throw new HttpError(404, 'not_found', 'No such profile');
     const input = StartAutofillRequest.parse(req.body);
+    await takeAllowance(db, userId, 'autofills');
     // A job that has gone since the list was loaded only loses the draft its description would help.
     const [job] = input.jobId ? await db.select({ id: jobs.id }).from(jobs).where(eq(jobs.id, input.jobId)) : [];
     res.json(await runs.start({ userId, profileId: profile.id, jobId: job?.id ?? null, fields: input.fields }));

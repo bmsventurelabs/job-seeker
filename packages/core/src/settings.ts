@@ -1,0 +1,11 @@
+import type { JobSource, SettingsSources } from '@job-seeker/contracts';
+
+/** The job sources a person's switches leave on. */
+export function sourcesFor(sources: SettingsSources): JobSource[] {
+  return [
+    ...(sources.boards ? (['greenhouse', 'lever', 'ashby'] as const) : []),
+    ...(sources.jsearch ? (['jsearch'] as const) : []),
+    ...(sources.adzuna ? (['adzuna'] as const) : []),
+    ...(sources.pages ? (['page'] as const) : []),
+  ];
+}

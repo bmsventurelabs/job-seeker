@@ -7,6 +7,7 @@ import { eq } from 'drizzle-orm';
 import { pino } from 'pino';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../app';
+import { CONSENTED } from '../test-consent';
 import { AccessTokens } from '../auth/tokens';
 
 const available = await postgresAvailable();
@@ -44,7 +45,7 @@ describe.skipIf(!available)('jobs routes (Postgres)', () => {
   async function signIn() {
     const [user] = await database.db
       .insert(users)
-      .values({ email: `${crypto.randomUUID()}@example.com` })
+      .values({ email: `${crypto.randomUUID()}@example.com`, ...CONSENTED })
       .returning();
     const [profile] = await database.db
       .insert(profiles)

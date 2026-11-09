@@ -1,5 +1,15 @@
 import type {
+  Application,
+  ApplicationList,
+  ApplicationUpdate,
+  Billing,
   CoverLetter,
+  FollowUpEmail,
+  NewApplication,
+  PageJobRequest,
+  PageJobSaved,
+  Settings,
+  SettingsUpdate,
   CvUploadResponse,
   JobDetail,
   JobFeedbackAction,
@@ -18,6 +28,8 @@ export interface Requests {
   'session.get': MeResponse | null;
   'session.signIn': MeResponse;
   'session.signOut': null;
+  /** Agrees to the current privacy policy. */
+  'session.consent': MeResponse;
   'mastra.ping': PingResult;
   'profiles.list': ProfileList;
   'profiles.get': Profile;
@@ -35,6 +47,24 @@ export interface Requests {
   'autofill.answer': FormView;
   'coverLetters.write': CoverLetter;
   'autofill.cover': FormView;
+  'applications.list': ApplicationList;
+  'applications.create': Application;
+  'applications.update': Application;
+  'applications.delete': null;
+  'applications.coverLetter': CoverLetter;
+  'applications.followUpEmail': FollowUpEmail;
+  'settings.get': Settings;
+  'settings.update': Settings;
+  /** Delete my data: the account and everything in it, then signed out. */
+  'account.delete': null;
+  /** The plan and today's use. */
+  'billing.get': Billing;
+  /** Opens PayFast's checkout in a new tab. */
+  'billing.checkout': null;
+  /** Cancels the unlimited plan's subscription: paid time is kept. */
+  'billing.cancel': Billing;
+  'jobs.rank': null;
+  'jobs.fromPage': PageJobSaved;
 }
 export type RequestType = keyof Requests;
 
@@ -44,6 +74,9 @@ export interface ProfileRef {
 export interface JobRef {
   profileId: string;
   jobId: string;
+}
+export interface ApplicationRef {
+  applicationId: string;
 }
 /** What a request carries, for those that carry anything. */
 export interface Inputs {
@@ -68,6 +101,16 @@ export interface Inputs {
   'coverLetters.write': JobRef & { fresh: boolean };
   /** Keeps the letter as the person left it, and puts it in the form's cover letter fields. */
   'autofill.cover': { view: FormView; jobId: string; text: string };
+  'applications.create': NewApplication;
+  'applications.update': ApplicationRef & ApplicationUpdate;
+  'applications.delete': ApplicationRef;
+  'applications.coverLetter': ApplicationRef;
+  'applications.followUpEmail': ApplicationRef;
+  'settings.update': SettingsUpdate;
+  /** "Only when I ask": a ranking now. */
+  'jobs.rank': ProfileRef;
+  /** The panel reads the tab (it has a DOM, the service worker doesn't) and sends what it found. */
+  'jobs.fromPage': ProfileRef & { job: PageJobRequest };
 }
 export type InputOf<T extends RequestType> = T extends keyof Inputs ? Inputs[T] : undefined;
 export interface Message<T extends RequestType = RequestType> {

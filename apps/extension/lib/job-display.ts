@@ -7,6 +7,7 @@ const SOURCES: Record<JobSource, string> = {
   jsearch: 'JSearch',
   // Adzuna's terms ask for this wording wherever its jobs are shown.
   adzuna: 'Jobs by Adzuna',
+  page: 'Saved from a page',
 };
 
 export const sourceLabel = (source: JobSource): string => SOURCES[source];

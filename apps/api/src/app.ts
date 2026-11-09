@@ -1,16 +1,21 @@
 import { randomUUID } from 'node:crypto';
-import type { HealthResponse, MeResponse } from '@job-seeker/contracts';
+import { ConsentRequest, type HealthResponse, type MeResponse, PRIVACY_POLICY_VERSION } from '@job-seeker/contracts';
+import { schema } from '@job-seeker/db';
+import { eq } from 'drizzle-orm';
 import express from 'express';
 import helmet from 'helmet';
 import type { Logger } from 'pino';
 import { pinoHttp } from 'pino-http';
+import { type ApplicationDeps, applicationRoutes } from './applications/routes';
 import { type AutofillRouteDeps, autofillRoutes } from './autofill/routes';
+import { type BillingDeps, billingPublicRoutes, billingRoutes } from './billing/routes';
 import { type CoverLetterDeps, coverLetterRoutes } from './cover-letters/routes';
 import { requireAuth } from './auth/require-auth';
 import { type AuthDeps, authRoutes } from './auth/routes';
 import { errorHandler, HttpError, notFound } from './errors';
 import { type JobDeps, jobRoutes } from './jobs/routes';
 import { type ProfileDeps, profileRoutes } from './profiles/routes';
+import { type SettingsDeps, settingsRoutes } from './settings/routes';
 
 export interface AppDeps {
   logger: Logger;
@@ -29,6 +34,12 @@ export interface AppDeps {
   autofill?: AutofillRouteDeps;
   /** /profiles/:id/cover-letter, behind sign-in. */
   coverLetters?: CoverLetterDeps;
+  /** /applications, the tracker, behind sign-in. */
+  applications?: ApplicationDeps;
+  /** /settings, /alerts and DELETE /me (delete my data), behind sign-in. */
+  settings?: SettingsDeps;
+  /** The unlimited plan: /billing behind sign-in, and the checkout pages and PayFast's notifications before it. */
+  billing?: BillingDeps;
 }
 
 // Accept the caller's request id (Caddy and Cloudflare don't add one) only if it looks like an id.
@@ -66,6 +77,9 @@ export function createApp({
   jobs,
   autofill,
   coverLetters,
+  applications,
+  settings,
+  billing,
 }: AppDeps): express.Express {
   const app = express();
   app.disable('x-powered-by');
@@ -94,6 +108,8 @@ export function createApp({
   );
   app.use(express.json({ limit: '1mb' }));
 
+  if (billing) app.use(billingPublicRoutes(billing));
+
   if (auth) {
     const { router, tokens, store } = authRoutes(auth);
     app.use(router);
@@ -104,14 +120,44 @@ export function createApp({
     app.get('/me', async (req, res) => {
       const user = await store.getUser(req.auth!.userId);
       if (!user) throw new HttpError(401, 'unauthorized', 'Sign in again');
-      const body: MeResponse = { id: user.id, email: user.email, name: user.name, avatarUrl: user.avatarUrl };
+      const body: MeResponse = {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        avatarUrl: user.avatarUrl,
+        consented: user.privacyPolicyVersion === PRIVACY_POLICY_VERSION,
+      };
       res.json(body);
+    });
+
+    app.post('/me/consent', async (req, res) => {
+      const { version } = ConsentRequest.parse(req.body);
+      await auth.db
+        .update(schema.users)
+        .set({ privacyConsentAt: new Date(), privacyPolicyVersion: version })
+        .where(eq(schema.users.id, req.auth!.userId));
+      res.status(204).end();
+    });
+
+    // Until the person has agreed to the privacy policy, nothing of theirs is stored or sent to the AI.
+    app.use(async (req, _res, next) => {
+      // Delete my data needs no consent: someone who won't agree can still leave.
+      if (req.method === 'DELETE' && req.path === '/me') return next();
+      const user = await store.getUser(req.auth!.userId);
+      if (!user) throw new HttpError(401, 'unauthorized', 'Sign in again');
+      if (user.privacyPolicyVersion !== PRIVACY_POLICY_VERSION) {
+        throw new HttpError(403, 'consent_required', 'Agree to the privacy policy first.');
+      }
+      next();
     });
 
     if (profiles) app.use(profileRoutes(profiles));
     if (jobs) app.use(jobRoutes(jobs));
     if (autofill) app.use(autofillRoutes(autofill));
     if (coverLetters) app.use(coverLetterRoutes(coverLetters));
+    if (applications) app.use(applicationRoutes(applications));
+    if (settings) app.use(settingsRoutes(settings));
+    if (billing) app.use(billingRoutes(billing));
     if (mastra) app.use('/mastra', mastra);
   }
 

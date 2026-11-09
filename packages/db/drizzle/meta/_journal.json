@@ -29,6 +29,34 @@
       "when": 1794128712013,
       "tag": "0003_nervous_hex",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794198262172,
+      "tag": "0004_purple_quasar",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794198928050,
+      "tag": "0005_flowery_sabretooth",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794200135087,
+      "tag": "0006_light_prima",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1794203894135,
+      "tag": "0007_loud_namora",
+      "breakpoints": true
     }
   ]
 }

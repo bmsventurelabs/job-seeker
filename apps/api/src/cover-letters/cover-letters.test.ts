@@ -8,6 +8,7 @@ import { createMockModel } from '@mastra/core/test-utils/llm-mock';
 import { pino } from 'pino';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../app';
+import { CONSENTED } from '../test-consent';
 import { AccessTokens } from '../auth/tokens';
 import { createMastra } from '../mastra';
 
@@ -120,7 +121,7 @@ describe.skipIf(!available)('cover letters (Postgres)', () => {
   async function signIn(url = base) {
     const [user] = await database.db
       .insert(users)
-      .values({ email: `${crypto.randomUUID()}@example.com` })
+      .values({ email: `${crypto.randomUUID()}@example.com`, ...CONSENTED })
       .returning();
     const [profile] = await database.db
       .insert(profiles)

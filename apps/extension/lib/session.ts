@@ -1,22 +1,31 @@
 // Sign-in and every api call. Runs only in the service worker, which can be stopped at any moment, so the session
 // lives in storage and nothing here relies on staying in memory.
 import {
+  Alerts,
+  Application,
+  ApplicationList,
   AutofillStep,
   CoverLetter,
   CvFileResponse,
   CvUploadResponse,
+  FollowUpEmail,
+  PageJobSaved,
+  Settings,
+  Billing,
+  Checkout,
   type FormField,
   type ErrorResponse,
   JobDetail,
   JobList,
   MeResponse,
+  PRIVACY_POLICY_VERSION,
   PingResult,
   Profile,
   ProfileList,
   TokenResponse,
 } from '@job-seeker/contracts';
 import { z } from 'zod';
-import type { ErrorCode, Inputs, JobRef, ProfileRef } from './messages';
+import type { ApplicationRef, ErrorCode, Inputs, JobRef, ProfileRef } from './messages';
 import { makePkce } from './pkce';
 
 export class SessionError extends Error {
@@ -148,6 +157,7 @@ export function createSession({ apiUrl, extensionId, storage, launchWebAuthFlow,
 
   const me = () => read('/me', MeResponse);
   const profilePath = ({ profileId }: ProfileRef) => `/profiles/${encodeURIComponent(profileId)}`;
+  const applicationPath = ({ applicationId }: ApplicationRef) => `/applications/${encodeURIComponent(applicationId)}`;
   const jobPath = ({ profileId, jobId }: JobRef) =>
     `/profiles/${encodeURIComponent(profileId)}/jobs/${encodeURIComponent(jobId)}`;
 
@@ -180,6 +190,12 @@ export function createSession({ apiUrl, extensionId, storage, launchWebAuthFlow,
       const res = await post('/auth/exchange', { code, verifier, deviceName: 'Chrome extension' });
       if (!res.ok) throw await failure(res);
       await save(TokenResponse.parse(await res.json()));
+      return me();
+    },
+
+    /** Agrees to the current privacy policy, which the api asks for before anything else. */
+    async consent(): Promise<MeResponse> {
+      await send('POST', '/me/consent', { version: PRIVACY_POLICY_VERSION });
       return me();
     },
 
@@ -253,6 +269,48 @@ export function createSession({ apiUrl, extensionId, storage, launchWebAuthFlow,
     saveCoverLetter: async ({ text, ...job }: JobRef & { text: string }): Promise<void> => {
       await send('PUT', `${profilePath(job)}/cover-letter`, { jobId: job.jobId, text });
     },
+
+    getSettings: (): Promise<Settings> => read('/settings', Settings),
+
+    billing: (): Promise<Billing> => read('/billing', Billing),
+    checkout: async (): Promise<Checkout> => (await send('POST', '/billing/checkout', undefined, Checkout))!,
+    cancelBilling: async (): Promise<Billing> => (await send('POST', '/billing/cancel', undefined, Billing))!,
+
+    updateSettings: async (input: Inputs['settings.update']): Promise<Settings> =>
+      (await send('PUT', '/settings', input, Settings))!,
+
+    alerts: (since: string): Promise<Alerts> => read(`/alerts?since=${encodeURIComponent(since)}`, Alerts),
+
+    /** Delete my data. The account is gone, and with it the session here. */
+    async deleteAccount(): Promise<void> {
+      await send('DELETE', '/me');
+      await storage.remove(KEY);
+    },
+
+    rankJobs: async (ref: ProfileRef): Promise<void> => {
+      await send('POST', `${profilePath(ref)}/jobs/rank`);
+    },
+
+    savePageJob: async ({ job, ...ref }: Inputs['jobs.fromPage']): Promise<PageJobSaved> =>
+      (await send('POST', `${profilePath(ref)}/jobs/from-page`, job, PageJobSaved))!,
+
+    listApplications: (): Promise<ApplicationList> => read('/applications', ApplicationList),
+
+    createApplication: async (input: Inputs['applications.create']): Promise<Application> =>
+      (await send('POST', '/applications', input, Application))!,
+
+    updateApplication: async ({ applicationId, ...patch }: Inputs['applications.update']): Promise<Application> =>
+      (await send('PATCH', applicationPath({ applicationId }), patch, Application))!,
+
+    deleteApplication: async (ref: ApplicationRef): Promise<void> => {
+      await send('DELETE', applicationPath(ref));
+    },
+
+    applicationCoverLetter: (ref: ApplicationRef): Promise<CoverLetter> =>
+      read(`${applicationPath(ref)}/cover-letter`, CoverLetter),
+
+    followUpEmail: async (ref: ApplicationRef): Promise<FollowUpEmail> =>
+      (await send('POST', `${applicationPath(ref)}/follow-up-email`, {}, FollowUpEmail))!,
 
     async setJobFeedback({ action, ...job }: Inputs['jobs.setFeedback']): Promise<void> {
       const res = await authed(

@@ -87,6 +87,35 @@ export const SearchIcon = ({ size = 22 }: { size?: number }) => (
   </Icon>
 );
 
+export const ClockIcon = () => (
+  <Icon size={16}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l3 2" />
+  </Icon>
+);
+
+export const PlusIcon = () => (
+  <Icon size={14}>
+    <path d="M12 5v14M5 12h14" />
+  </Icon>
+);
+
+const TrackerIcon = () => (
+  <Icon size={20}>
+    <path d="M9 6h11M9 12h11M9 18h11" />
+    <path d="M4 6h.01M4 12h.01M4 18h.01" />
+  </Icon>
+);
+
+const SettingsIcon = () => (
+  <Icon size={20}>
+    <path d="M4 6h10M4 12h4M12 12h8M4 18h12" />
+    <circle cx="16" cy="6" r="2" />
+    <circle cx="10" cy="12" r="2" />
+    <circle cx="18" cy="18" r="2" />
+  </Icon>
+);
+
 const JobsIcon = () => <SearchIcon size={20} />;
 
 const ProfilesIcon = () => (
@@ -96,9 +125,9 @@ const ProfilesIcon = () => (
   </Icon>
 );
 
-export type Tab = 'jobs' | 'profiles';
+export type Tab = 'jobs' | 'profiles' | 'tracker' | 'settings';
 
-/** The mock-up's bottom bar, with the two screens that exist so far. */
+/** The mock-up's bottom bar. */
 export function BottomNav({ tab, onTab }: { tab: Tab; onTab(tab: Tab): void }) {
   return (
     <nav className="bottom-nav" aria-label="Main">
@@ -109,6 +138,14 @@ export function BottomNav({ tab, onTab }: { tab: Tab; onTab(tab: Tab): void }) {
       <button aria-current={tab === 'profiles' ? 'page' : undefined} onClick={() => onTab('profiles')}>
         <ProfilesIcon />
         Profiles
+      </button>
+      <button aria-current={tab === 'tracker' ? 'page' : undefined} onClick={() => onTab('tracker')}>
+        <TrackerIcon />
+        Tracker
+      </button>
+      <button aria-current={tab === 'settings' ? 'page' : undefined} onClick={() => onTab('settings')}>
+        <SettingsIcon />
+        Settings
       </button>
     </nav>
   );
@@ -133,17 +170,6 @@ export function AppHeader({ children }: { children?: ReactNode }) {
       </div>
       {children}
     </header>
-  );
-}
-
-export function AccountRow({ email, onSignOut }: { email: string; onSignOut(): void }) {
-  return (
-    <footer className="account">
-      <span className="account-email">{email}</span>
-      <button className="quiet" onClick={onSignOut}>
-        Sign out
-      </button>
-    </footer>
   );
 }
 

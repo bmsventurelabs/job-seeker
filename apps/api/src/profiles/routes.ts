@@ -22,6 +22,7 @@ import type { Storage } from '@job-seeker/storage';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { Router } from 'express';
 import { coverLetterPrefix } from '../cover-letters/routes';
+import { checkProfileLimit } from '../billing/limits';
 import { HttpError } from '../errors';
 
 const { profiles, users } = schema;
@@ -139,6 +140,7 @@ export function profileRoutes({ db, storage, sendJob, now = () => new Date() }: 
   router.post('/profiles', async (req, res) => {
     const input = CreateProfileRequest.parse(req.body);
     const userId = userOf(req);
+    await checkProfileLimit(db, userId);
     const row = await db.transaction(async (tx) => {
       // One at a time per user, so "exactly one active" holds.
       await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('update');

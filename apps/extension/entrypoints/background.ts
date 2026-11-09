@@ -1,8 +1,10 @@
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
+import { southAfricanDay } from '@job-seeker/core';
 import { createAutofill } from '@/lib/autofill';
 import type { InputOf, Message, Reply, Requests, RequestType } from '@/lib/messages';
 import type { PageRequest } from '@/lib/page';
+import { checkAlerts, NOTIFY_ALARM } from '@/lib/alerts';
 import { createSession, SessionError } from '@/lib/session';
 
 /** How long a job page may take to load before its form is looked for anyway. */
@@ -48,6 +50,7 @@ export default defineBackground(() => {
     'session.get': () => session.get(),
     'session.signIn': () => session.signIn(),
     'session.signOut': () => session.signOut().then(() => null),
+    'session.consent': () => session.consent(),
     'mastra.ping': () => session.pingMastra(),
     'profiles.list': () => session.profiles(),
     'profiles.get': (input) => session.getProfile(input),
@@ -65,10 +68,58 @@ export default defineBackground(() => {
     'autofill.answer': (input) => autofill.answer(input),
     'coverLetters.write': (input) => session.writeCoverLetter(input),
     'autofill.cover': (input) => autofill.cover(input),
+    'applications.list': () => session.listApplications(),
+    'applications.create': (input) => session.createApplication(input),
+    'applications.update': (input) => session.updateApplication(input),
+    'applications.delete': (input) => session.deleteApplication(input).then(() => null),
+    'applications.coverLetter': (input) => session.applicationCoverLetter(input),
+    'applications.followUpEmail': (input) => session.followUpEmail(input),
+    'settings.get': () => session.getSettings(),
+    'settings.update': (input) => session.updateSettings(input),
+    'account.delete': () => session.deleteAccount().then(() => null),
+    'billing.get': () => session.billing(),
+    'billing.checkout': async () => {
+      const { url } = await session.checkout();
+      await browser.tabs.create({ url });
+      return null;
+    },
+    'billing.cancel': () => session.cancelBilling(),
+    'jobs.rank': (input) => session.rankJobs(input).then(() => null),
+    'jobs.fromPage': (input) => session.savePageJob(input),
   };
 
   // The toolbar icon opens the side panel.
   void browser.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
+
+  // Notifications: new jobs over the person's alert score, and follow-ups due, checked every hour.
+  void browser.alarms.get(NOTIFY_ALARM).then((alarm) => {
+    if (!alarm) void browser.alarms.create(NOTIFY_ALARM, { delayInMinutes: 1, periodInMinutes: 60 });
+  });
+  browser.alarms.onAlarm.addListener((alarm) => {
+    if (alarm.name !== NOTIFY_ALARM) return;
+    void checkAlerts({
+      signedIn: async () => (await session.get()) !== null,
+      alerts: (since) => session.alerts(since),
+      storage: browser.storage.local,
+      notify: (id, title, message) =>
+        browser.notifications.create(id, {
+          type: 'basic',
+          iconUrl: browser.runtime.getURL('/icon/128.png'),
+          title,
+          message,
+        }),
+      today: () => southAfricanDay(),
+    }).catch(() => {
+      // Offline, or signed out mid-check: the next hour tries again.
+    });
+  });
+  // A notification opens the panel, where the job or the tracker is.
+  browser.notifications.onClicked.addListener((id) => {
+    void browser.notifications.clear(id);
+    void browser.windows.getLastFocused().then((window) => {
+      if (window.id !== undefined) return browser.sidePanel.open({ windowId: window.id });
+    });
+  });
 
   browser.runtime.onMessage.addListener((message: Message, sender, sendResponse) => {
     if (sender.id !== browser.runtime.id || !(message?.type in handlers)) return false;

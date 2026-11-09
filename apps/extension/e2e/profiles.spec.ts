@@ -21,8 +21,9 @@ test.beforeAll(async () => {
   });
   page = await context.newPage();
   await page.goto(panel);
+  await page.getByRole('checkbox', { name: /I agree to the privacy policy/ }).check();
   await page.getByRole('button', { name: 'Sign in with Google' }).click();
-  await expect(page.getByText('e2e@example.com')).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
 });
 
 test.afterAll(() => context?.close());
