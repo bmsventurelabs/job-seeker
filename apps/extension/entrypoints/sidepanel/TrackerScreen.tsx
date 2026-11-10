@@ -13,7 +13,7 @@ import { southAfricanDay } from '@job-seeker/core';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { ask } from '@/lib/ask';
 import { COUNTED, counts, due, dueLine, shortDay, STATUS_LABELS, toCsv } from '@/lib/tracker';
-import { BackIcon, ClockIcon, Notice, PlusIcon } from './parts';
+import { BackIcon, ClockIcon, Notice, PlusIcon, TrashIcon } from './parts';
 
 interface TrackerScreenProps {
   footer: ReactNode;
@@ -26,6 +26,8 @@ export function TrackerScreen({ footer, onSignedOut }: TrackerScreenProps) {
   const [applications, setApplications] = useState<Application[] | undefined>(undefined);
   const [error, setError] = useState('');
   const [open, setOpen] = useState<Open>(null);
+  /** The application asking "Delete?" in its row, and whether that delete is under way. */
+  const [deleting, setDeleting] = useState<{ id: string; busy: boolean } | null>(null);
 
   const load = useCallback(
     () =>
@@ -55,6 +57,17 @@ export function TrackerScreen({ footer, onSignedOut }: TrackerScreenProps) {
       setError(reply.message);
       void load();
     }
+  }
+
+  async function remove(application: Application) {
+    setDeleting({ id: application.id, busy: true });
+    const reply = await ask('applications.delete', { applicationId: application.id });
+    setDeleting(null);
+    if (reply.ok) {
+      setError('');
+      setApplications((list) => list?.filter((a) => a.id !== application.id));
+    } else if (reply.code === 'signed_out') onSignedOut();
+    else setError(reply.message);
   }
 
   if (open?.kind === 'edit') {
@@ -156,29 +169,50 @@ export function TrackerScreen({ footer, onSignedOut }: TrackerScreenProps) {
               </Notice>
             ) : (
               <ul className="applications" aria-label="All applications">
-                {applications.map((application) => (
-                  <li className="application" key={application.id}>
-                    <button className="application-open" onClick={() => setOpen({ kind: 'edit', application })}>
-                      <span className="application-title">{application.title}</span>
-                      <span className="muted small">
-                        {application.company} · {shortDay(application.appliedAt)}
+                {applications.map((application) =>
+                  deleting?.id === application.id ? (
+                    <li className="application" data-confirm key={application.id} role="group" aria-label="Delete?">
+                      <span className="application-confirm">
+                        Delete <strong>{application.title}</strong>?
                       </span>
-                    </button>
-                    <select
-                      className="status-select"
-                      data-status={application.status}
-                      aria-label={`Status of ${application.title} at ${application.company}`}
-                      value={application.status}
-                      onChange={(e) => void update(application, { status: e.target.value as ApplicationStatus })}
-                    >
-                      {APPLICATION_STATUSES.map((status) => (
-                        <option key={status} value={status}>
-                          {STATUS_LABELS[status]}
-                        </option>
-                      ))}
-                    </select>
-                  </li>
-                ))}
+                      <button className="secondary compact" onClick={() => setDeleting(null)}>
+                        Keep
+                      </button>
+                      <button className="danger" disabled={deleting.busy} onClick={() => void remove(application)}>
+                        {deleting.busy ? 'Deleting…' : 'Delete'}
+                      </button>
+                    </li>
+                  ) : (
+                    <li className="application" key={application.id}>
+                      <button className="application-open" onClick={() => setOpen({ kind: 'edit', application })}>
+                        <span className="application-title">{application.title}</span>
+                        <span className="muted small">
+                          {application.company} · {shortDay(application.appliedAt)}
+                        </span>
+                      </button>
+                      <select
+                        className="status-select"
+                        data-status={application.status}
+                        aria-label={`Status of ${application.title} at ${application.company}`}
+                        value={application.status}
+                        onChange={(e) => void update(application, { status: e.target.value as ApplicationStatus })}
+                      >
+                        {APPLICATION_STATUSES.map((status) => (
+                          <option key={status} value={status}>
+                            {STATUS_LABELS[status]}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        className="row-delete"
+                        aria-label={`Delete ${application.title} at ${application.company}`}
+                        onClick={() => setDeleting({ id: application.id, busy: false })}
+                      >
+                        <TrashIcon />
+                      </button>
+                    </li>
+                  ),
+                )}
               </ul>
             )}
           </>

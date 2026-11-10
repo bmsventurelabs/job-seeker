@@ -42,7 +42,6 @@ test('lists the active profile’s jobs, best fit first, and pages through them'
   await expect(cards().first()).toContainText('Eight years of month-end close');
   await expect(cards().first()).toContainText('Greenhouse');
   await expect(cards().first()).toContainText('2 days ago');
-  await expect(page.getByText('55 jobs · best fit first')).toBeVisible();
   await expect(page.getByRole('button', { name: 'All 55' })).toHaveAttribute('aria-pressed', 'true');
   await shot('list');
 
@@ -71,7 +70,7 @@ test('opens a job with its score, reasons, missing keywords and links, and comes
   await cards().nth(2).hover();
   const place = await scrollTop();
   expect(place).toBeGreaterThan(0);
-  await cards().nth(2).getByRole('button').click();
+  await cards().nth(2).getByRole('button').first().click();
 
   await expect(page.getByRole('heading', { name: /^Management Accountant/ })).toBeVisible();
   // The list is still there underneath, hidden, which getByText alone would find too.
@@ -102,7 +101,7 @@ test('fits a long title in the narrowest side panel', async () => {
 });
 
 test('saves a job, keeping it saved after a reload, and takes it back', async () => {
-  await cards().first().getByRole('button').click();
+  await cards().first().getByRole('button').first().click();
   const save = page.getByRole('button', { name: 'Save job' });
   await expect(save).toHaveAttribute('aria-pressed', 'false');
   await save.click();
@@ -113,7 +112,7 @@ test('saves a job, keeping it saved after a reload, and takes it back', async ()
   await page.reload();
   await page.getByRole('button', { name: 'Saved 1' }).click();
   await expect(cards()).toHaveCount(1);
-  await cards().first().getByRole('button').click();
+  await cards().first().getByRole('button').first().click();
   await expect(save).toHaveAttribute('aria-pressed', 'true');
   await save.click();
   await expect(save).toHaveAttribute('aria-pressed', 'false');
@@ -124,7 +123,7 @@ test('saves a job, keeping it saved after a reload, and takes it back', async ()
 });
 
 test('not for me takes a job off the list once back, and can be undone while it is open', async () => {
-  await cards().nth(1).getByRole('button').click();
+  await cards().nth(1).getByRole('button').first().click();
   const notForMe = page.getByRole('button', { name: 'Not for me' });
   await notForMe.click();
   await expect(notForMe).toHaveAttribute('aria-pressed', 'true');
@@ -135,6 +134,32 @@ test('not for me takes a job off the list once back, and can be undone while it 
   await page.getByRole('button', { name: 'Back to jobs' }).click();
   await expect(page.getByRole('button', { name: 'All 54' })).toBeVisible();
   await expect(page.getByText('Senior Finance Business Partner')).toHaveCount(0);
+});
+
+test('removes a job from the list, and Undo puts it back', async () => {
+  await expect(cards().first()).toContainText('Financial Accountant');
+  await cards().first().getByRole('button', { name: 'Remove Financial Accountant from my jobs' }).click();
+  await expect(page.getByText('Removed “Financial Accountant”')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'All 53' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'High fit 0' })).toBeVisible();
+  await expect(page.getByText('Financial Accountant', { exact: true })).toHaveCount(0);
+  await shot('removed');
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByRole('button', { name: 'All 54' })).toBeVisible();
+  await expect(cards().first()).toContainText('Financial Accountant');
+
+  // Gone for good once it's removed and left: it stays off the list after a reload.
+  await cards().first().getByRole('button', { name: 'Remove Financial Accountant from my jobs' }).click();
+  await expect(page.getByRole('button', { name: 'All 53' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'All 53' })).toBeVisible();
+  await expect(page.getByText('Financial Accountant', { exact: true })).toHaveCount(0);
+});
+
+test('searches now, whatever the schedule in Settings', async () => {
+  await page.getByRole('button', { name: 'Search now' }).click();
+  await expect(page.getByText('Searching. New matches show here in a few minutes.')).toBeVisible();
 });
 
 test('opens on profiles when there is none, says so on jobs, and can still sign out', async () => {

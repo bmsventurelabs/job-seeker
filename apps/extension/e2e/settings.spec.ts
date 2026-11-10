@@ -85,7 +85,7 @@ test('shows the mockup’s choices, and keeps each change', async () => {
 
 test('searches when asked, with "Only when I ask"', async () => {
   await page.getByRole('button', { name: 'Jobs', exact: true }).click();
-  await page.getByRole('button', { name: 'Search for jobs now' }).click();
+  await page.getByRole('button', { name: 'Search now' }).click();
   await expect(page.getByText('Searching. New matches show here in a few minutes.')).toBeVisible();
 });
 

@@ -5,7 +5,7 @@ import { ask } from '@/lib/ask';
 import { jobPlace, joined, postedAgo, sourceLabel } from '@/lib/job-display';
 import { pageJob, type RawPage, readPage } from '@/lib/page-job';
 import { JobDetailScreen } from './JobDetailScreen';
-import { AppHeader, Notice, RefreshIcon } from './parts';
+import { AppHeader, Notice, SearchIcon, TrashIcon } from './parts';
 import { ANY_SITE } from './SettingsScreen';
 
 type Filter = (typeof JOB_LIST_FILTERS)[number];
@@ -35,6 +35,9 @@ export function JobsScreen({ profile, footer, onSignedOut }: JobsScreenProps) {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const [searching, setSearching] = useState(false);
+  /** The job just removed, for Undo. */
+  const [removed, setRemoved] = useState<JobSummary | null>(null);
 
   // Only the answer to the latest request counts: an older one is for a tab no longer showing.
   const latest = useRef(0);
@@ -74,19 +77,55 @@ export function JobsScreen({ profile, footer, onSignedOut }: JobsScreenProps) {
     void ask('settings.get').then((reply) => reply.ok && setSettings(reply.data));
   }, []);
 
-  /** Refresh. With "Only when I ask", it asks for a search too: scores arrive once the worker has run. */
-  async function refresh() {
+  /** A search now, whatever the schedule in Settings: scores arrive once the worker has run. */
+  async function search() {
     setNote('');
-    if (settings?.search === 'manual') {
-      const reply = await ask('jobs.rank', { profileId: profile.id });
-      if (!reply.ok) {
-        if (reply.code === 'signed_out') onSignedOut();
-        else setNote(reply.message);
-        return;
-      }
-      setNote('Searching. New matches show here in a few minutes.');
+    setRemoved(null);
+    setSearching(true);
+    const reply = await ask('jobs.rank', { profileId: profile.id });
+    setSearching(false);
+    if (reply.ok) setNote('Searching. New matches show here in a few minutes.');
+    else if (reply.code === 'signed_out') onSignedOut();
+    else setNote(reply.message);
+  }
+
+  /** Takes a job off this profile's list ("not for me", so ranking learns from it too), with Undo. */
+  async function remove(job: JobSummary) {
+    setNote('');
+    setRemoved(null);
+    const reply = await ask('jobs.setFeedback', { profileId: profile.id, jobId: job.id, action: 'not_for_me' });
+    if (!reply.ok) {
+      if (reply.code === 'signed_out') onSignedOut();
+      else setNote(reply.message);
+      return;
     }
-    reload(filter);
+    setList(
+      (shown) =>
+        shown && {
+          counts: {
+            all: shown.counts.all - 1,
+            high: shown.counts.high - (job.tier === 'High' ? 1 : 0),
+            saved: shown.counts.saved - (job.saved ? 1 : 0),
+          },
+          jobs: shown.jobs.filter((other) => other.id !== job.id),
+        },
+    );
+    setRemoved(job);
+  }
+
+  /** Puts the removed job back as it was: saved, or neither. */
+  async function undo() {
+    if (!removed) return;
+    const job = removed;
+    setRemoved(null);
+    const reply = await ask('jobs.setFeedback', {
+      profileId: profile.id,
+      jobId: job.id,
+      action: job.saved ? 'saved' : null,
+    });
+    if (reply.ok) reload(filter);
+    else if (reply.code === 'signed_out') onSignedOut();
+    else setNote(reply.message);
   }
 
   /** "Pages I visit": reads the job on this window's tab and saves it, for the worker to score. */
@@ -121,6 +160,7 @@ export function JobsScreen({ profile, footer, onSignedOut }: JobsScreenProps) {
   }
 
   function reload(chosen: Filter) {
+    setRemoved(null);
     setFilter(chosen);
     setLoading('page');
     setError('');
@@ -162,25 +202,25 @@ export function JobsScreen({ profile, footer, onSignedOut }: JobsScreenProps) {
         </AppHeader>
         <div className="filters">
           <div className="filter-row">
-            {JOB_LIST_FILTERS.map((id) => (
-              <button key={id} className="filter" aria-pressed={filter === id} onClick={() => reload(id)}>
-                {FILTER_LABELS[id]}
-                {counts ? ` ${counts[id]}` : ''}
-              </button>
-            ))}
+            {/* Best fit first. Pressing the filter already chosen loads the list again. */}
+            <div className="segments" role="group" aria-label="Show">
+              {JOB_LIST_FILTERS.map((id) => (
+                <button key={id} className="segment" aria-pressed={filter === id} onClick={() => reload(id)}>
+                  {FILTER_LABELS[id]}
+                  {counts && <span className="count"> {counts[id]}</span>}
+                </button>
+              ))}
+            </div>
             <button
-              className="icon refresh"
-              aria-label={settings?.search === 'manual' ? 'Search for jobs now' : 'Refresh jobs'}
-              onClick={() => void refresh()}
+              className="search-now"
+              aria-label="Search now"
+              title="Search for new jobs now"
+              disabled={searching}
+              onClick={() => void search()}
             >
-              <RefreshIcon />
+              <SearchIcon size={16} />
             </button>
           </div>
-          {counts && (
-            <span className="summary">
-              {counts.all} {counts.all === 1 ? 'job' : 'jobs'} · best fit first
-            </span>
-          )}
           {settings?.sources.pages && (
             <button className="secondary compact save-page" disabled={busy} onClick={() => void saveFromTab()}>
               {busy ? 'Reading the page…' : 'Save job from this tab'}
@@ -189,6 +229,14 @@ export function JobsScreen({ profile, footer, onSignedOut }: JobsScreenProps) {
           {note && (
             <p className="small muted" role="status">
               {note}
+            </p>
+          )}
+          {removed && (
+            <p className="removed" role="status">
+              <span className="removed-text">Removed “{removed.title}”</span>
+              <button className="quiet" onClick={() => void undo()}>
+                Undo
+              </button>
             </p>
           )}
         </div>
@@ -203,8 +251,15 @@ export function JobsScreen({ profile, footer, onSignedOut }: JobsScreenProps) {
             <>
               <ul className="job-list">
                 {jobs.map((job) => (
-                  <li key={job.id}>
+                  <li key={job.id} className="job-item">
                     <JobCard job={job} onOpen={(event) => open(job.id, event)} />
+                    <button
+                      className="card-remove"
+                      aria-label={`Remove ${job.title} from my jobs`}
+                      onClick={() => void remove(job)}
+                    >
+                      <TrashIcon />
+                    </button>
                   </li>
                 ))}
               </ul>

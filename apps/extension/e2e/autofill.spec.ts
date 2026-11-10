@@ -54,7 +54,7 @@ async function autofill(title: string): Promise<Page> {
   const item = page.getByRole('listitem').filter({ hasText: title });
   // 50 jobs a page, the low scores in no fixed order: it may be on the next.
   if (!(await item.isVisible())) await page.getByRole('button', { name: 'Show more' }).click();
-  await item.getByRole('button').click();
+  await item.getByRole('button').first().click();
   const opened = context.waitForEvent('page');
   await page.getByRole('button', { name: 'Open job page & autofill' }).click();
   const job = await opened;
@@ -385,7 +385,7 @@ test('tracks what was submitted and what was added by hand: follow-ups, status, 
   await expect(tile('applied')).toHaveText('1');
 
   // The submitted one kept its cover letter; notes are the person's.
-  await item('Financial Accountant').getByRole('button').click();
+  await item('Financial Accountant').getByRole('button').first().click();
   await page.getByRole('button', { name: 'Show the letter' }).click();
   await expect(page.locator('.letter')).toContainText('four shops in Durban');
   await page.getByLabel('Notes').fill('Spoke to Ms Dlamini, the recruiter.');
@@ -399,11 +399,27 @@ test('tracks what was submitted and what was added by hand: follow-ups, status, 
   expect(csv).toContain('Financial Accountant,Kitebird Labs,Applied,');
   expect(csv).toContain('Spoke to Ms Dlamini, the recruiter.');
 
-  await item('Bookkeeper').getByRole('button').click();
+  await item('Bookkeeper').getByRole('button').first().click();
   await page.getByRole('button', { name: 'Delete application' }).click();
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(item('Bookkeeper')).toHaveCount(0);
   await expect(tile('interview')).toHaveText('0');
+
+  // Deleted from its row, after asking: Keep leaves it, Delete takes it off.
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByLabel('Role').fill('Payroll Clerk');
+  await page.getByLabel('Company').fill('Orbit Freight');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(tile('applied')).toHaveText('2');
+  await page.getByRole('button', { name: 'Delete Payroll Clerk at Orbit Freight' }).click();
+  await expect(list.getByRole('group', { name: 'Delete?' })).toContainText('Delete Payroll Clerk?');
+  await shot('tracker-delete');
+  await page.getByRole('button', { name: 'Keep' }).click();
+  await expect(item('Payroll Clerk')).toContainText('Orbit Freight');
+  await page.getByRole('button', { name: 'Delete Payroll Clerk at Orbit Freight' }).click();
+  await list.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(item('Payroll Clerk')).toHaveCount(0);
+  await expect(tile('applied')).toHaveText('1');
   await page.getByRole('button', { name: 'Jobs', exact: true }).click();
 });
 
