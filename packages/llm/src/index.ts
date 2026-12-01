@@ -5,6 +5,7 @@ export * from './cv-parser';
 export * from './form-filler';
 export * from './writer';
 export * from './job-scorer';
+export * from './web-job-reader';
 
 // Haiku for parsing, scoring and form filling; Sonnet for cover letters, tailored CVs and follow-ups.
 export const MODELS = {

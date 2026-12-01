@@ -6,6 +6,7 @@ export function sourcesFor(sources: SettingsSources): JobSource[] {
     ...(sources.boards ? (['greenhouse', 'lever', 'ashby'] as const) : []),
     ...(sources.jsearch ? (['jsearch'] as const) : []),
     ...(sources.adzuna ? (['adzuna'] as const) : []),
+    ...(sources.web ? (['tavily'] as const) : []),
     ...(sources.pages ? (['page'] as const) : []),
   ];
 }

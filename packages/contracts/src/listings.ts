@@ -3,7 +3,7 @@ import { z } from 'zod';
 export const JobId = z.uuid();
 
 /** `page`: saved by one person from a page they visited; only they see it. */
-export const JOB_SOURCES = ['greenhouse', 'lever', 'ashby', 'jsearch', 'adzuna', 'page'] as const;
+export const JOB_SOURCES = ['greenhouse', 'lever', 'ashby', 'jsearch', 'adzuna', 'tavily', 'page'] as const;
 export const JobSource = z.enum(JOB_SOURCES);
 export type JobSource = z.infer<typeof JobSource>;
 

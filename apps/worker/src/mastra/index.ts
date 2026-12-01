@@ -8,6 +8,7 @@ import { CvError } from '../cv/extract';
 import { createIngestJobs, type IngestDeps, IngestReport } from './ingest-jobs';
 import { createCvParser, createParseCv, type ParseCvDeps } from './parse-cv';
 import { createJobScorer, createRankJobs, RankReport } from './rank-jobs';
+import { createWebJobReader } from './web-jobs';
 
 const Pong = z.object({ ok: z.literal(true) });
 
@@ -35,12 +36,17 @@ export function createMastra(databaseUrl: string, cv?: CvDeps, jobs?: JobsDeps) 
   const storage = new PostgresStore({ id: 'worker', connectionString: databaseUrl, schemaName: 'mastra', max: 3 });
   const cvParser = cv && createCvParser(cv.model);
   const parseCv = cv && cvParser && createParseCv({ ...cv, agent: cvParser });
-  const ingestJobs = jobs && createIngestJobs(jobs);
+  const webJobReader = jobs?.model && jobs.sources.tavilyKey ? createWebJobReader(jobs.model) : undefined;
+  const ingestJobs = jobs && createIngestJobs({ ...jobs, webJobReader });
   const jobScorer = jobs?.model && createJobScorer(jobs.model);
   const rankJobs =
     jobs && jobScorer && createRankJobs({ db: jobs.db, agent: jobScorer, dailyAiCalls: jobs.dailyAiCalls });
   const mastra = new Mastra({
-    agents: { ...(cvParser ? { cvParser } : {}), ...(jobScorer ? { jobScorer } : {}) },
+    agents: {
+      ...(cvParser ? { cvParser } : {}),
+      ...(jobScorer ? { jobScorer } : {}),
+      ...(webJobReader ? { webJobReader } : {}),
+    },
     workflows: {
       ping,
       ...(parseCv ? { parseCv } : {}),

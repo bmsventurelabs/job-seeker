@@ -394,7 +394,7 @@ describe.skipIf(!available)('jobs (Postgres)', () => {
         .values({ email: `${crypto.randomUUID()}@example.com` })
         .returning();
       await saveSettings(database.db, userId, {
-        sources: { jsearch: true, adzuna: false, boards: true, pages: true },
+        sources: { jsearch: true, adzuna: false, boards: true, web: false, pages: true },
         search: 'manual',
         alertScore: null,
         maxJobAgeDays: 7,
@@ -402,6 +402,7 @@ describe.skipIf(!available)('jobs (Postgres)', () => {
       // Nearer than the one kept, so they would push it out if they weren't left out.
       const left = [
         await jobAt(0.08, { source: 'adzuna' }),
+        await jobAt(0.08, { source: 'tavily' }),
         await jobAt(0.08, { source: 'jsearch', createdAt: new Date(Date.now() - 10 * 86_400_000) }),
         await jobAt(0.08, { source: 'page', addedBy: other!.id }),
       ];

@@ -22,6 +22,8 @@ const Env = z.object({
   JSEARCH_API_KEY: z.string().min(1).optional(),
   ADZUNA_APP_ID: z.string().min(1).optional(),
   ADZUNA_APP_KEY: z.string().min(1).optional(),
+  // Tavily web search, which also needs ANTHROPIC_API_KEY: Claude reads the pages it finds.
+  TAVILY_API_KEY: z.string().min(1).optional(),
 });
 export type Env = z.infer<typeof Env> & {
   /** The bucket, when S3_ENDPOINT is set (all S3_* variables are then required). */
