@@ -7,6 +7,7 @@ const SOURCES: Record<JobSource, string> = {
   jsearch: 'JSearch',
   // Adzuna's terms ask for this wording wherever its jobs are shown.
   adzuna: 'Jobs by Adzuna',
+  tavily: 'Web search',
   page: 'Saved from a page',
 };
 

@@ -3,11 +3,13 @@ import { z } from 'zod';
 // The settings screen from docs/Job Seeker Extension UI.html: which sources fill the jobs list, when jobs are searched
 // and ranked, when to send a notification, and how old a job may be.
 
-/** The mockup's four switches. Company career boards are Greenhouse, Lever and Ashby. */
+/** The mockup's four switches, and web search. Company career boards are Greenhouse, Lever and Ashby. */
 export const SettingsSources = z.object({
   jsearch: z.boolean(),
   adzuna: z.boolean(),
   boards: z.boolean(),
+  /** Job adverts found by searching the web with Tavily. */
+  web: z.boolean(),
   /** Jobs saved from pages the person visits. */
   pages: z.boolean(),
 });
@@ -31,7 +33,7 @@ export type Settings = z.infer<typeof Settings>;
 
 /** The mockup's choices, until the person changes them. */
 export const DEFAULT_SETTINGS: Settings = {
-  sources: { jsearch: true, adzuna: true, boards: true, pages: false },
+  sources: { jsearch: true, adzuna: true, boards: true, web: true, pages: false },
   search: 'morning',
   alertScore: 75,
   maxJobAgeDays: 14,

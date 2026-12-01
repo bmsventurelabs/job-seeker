@@ -48,6 +48,7 @@ const worker = (running.worker = await startWorker({
     adzuna:
       env.ADZUNA_APP_ID && env.ADZUNA_APP_KEY ? { appId: env.ADZUNA_APP_ID, appKey: env.ADZUNA_APP_KEY } : undefined,
     boards: BOARDS,
+    tavilyKey: env.TAVILY_API_KEY,
     terms: SEARCH_TERMS,
   },
 }));

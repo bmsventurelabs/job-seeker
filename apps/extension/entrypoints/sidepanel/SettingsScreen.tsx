@@ -19,6 +19,7 @@ const SOURCES: { id: keyof SettingsSources; name: string; note: string }[] = [
   { id: 'jsearch', name: 'JSearch', note: 'LinkedIn, Indeed, Glassdoor & more' },
   { id: 'adzuna', name: 'Adzuna', note: 'Jobs with salary data' },
   { id: 'boards', name: 'Company career boards', note: 'Greenhouse, Lever, Ashby' },
+  { id: 'web', name: 'Web search', note: 'Job ads from across the web, via Tavily' },
   { id: 'pages', name: 'Pages I visit', note: 'Save jobs from any tab' },
 ];
 const SEARCHES: Record<SearchSchedule, string> = {

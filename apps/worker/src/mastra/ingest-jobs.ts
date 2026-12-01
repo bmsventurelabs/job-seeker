@@ -1,5 +1,5 @@
 // The ingest-jobs workflow, run on a schedule: fetch all sources in parallel → de-duplicate → save → embed new jobs.
-// JSearch, Adzuna and the boards are Mastra tools; each normalises what it fetches to the shape of the `jobs` table.
+// JSearch, Adzuna, the boards and Tavily web search are Mastra tools; each normalises what it fetches to the shape of the `jobs` table.
 import { NewJob } from '@job-seeker/contracts';
 import { dedupeJobs, dedupeKey, jobText } from '@job-seeker/core';
 import { type Db, schema } from '@job-seeker/db';
@@ -9,6 +9,7 @@ import { createStep, createWorkflow } from '@mastra/core/workflows';
 import { asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { type Fetched, fetchAdzuna, fetchBoards, fetchJSearch, type SourceOptions } from '../jobs/sources';
+import { fetchWebJobs, type WebJobReader } from './web-jobs';
 
 const { jobs, jobScores } = schema;
 
@@ -37,6 +38,8 @@ export interface IngestDeps {
   sources: SourceOptions;
   /** Without it, jobs are saved and wait for a vector. */
   embedder?: Embedder;
+  /** Reads the pages Tavily finds. Without it, web search is off. */
+  webJobReader?: WebJobReader;
 }
 
 /** Saves what isn't already held under another source. → how many were new or changed, and which of them changed. */
@@ -133,8 +136,9 @@ export async function embedNewJobs(db: Db, embedder: Embedder | undefined): Prom
   return embedded;
 }
 
-export function createIngestJobs({ db, sources, embedder }: IngestDeps) {
-  const { jsearchKey, adzuna, boards = [], terms = [], fetchImpl } = sources;
+export function createIngestJobs({ db, sources, embedder, webJobReader }: IngestDeps) {
+  const { jsearchKey, adzuna, boards = [], terms = [], tavilyKey, fetchImpl } = sources;
+  const webSearch = tavilyKey && webJobReader ? { apiKey: tavilyKey, reader: webJobReader } : undefined;
 
   const jsearchTool = createTool({
     id: 'jsearch',
@@ -157,8 +161,20 @@ export function createIngestJobs({ db, sources, embedder }: IngestDeps) {
     outputSchema: FetchedJobs,
     execute: async () => fetchBoards(boards, fetchImpl),
   });
+  const tavilyTool = createTool({
+    id: 'tavily',
+    description: 'Searches the web with Tavily for recent South African job adverts, and reads the new pages it finds.',
+    inputSchema: Nothing,
+    outputSchema: FetchedJobs,
+    execute: async () => (webSearch ? fetchWebJobs({ db, ...webSearch, terms, fetchImpl }) : NOTHING_FETCHED),
+  });
 
-  const Fetches = z.object({ jsearch: FetchedJobs, adzuna: FetchedJobs, 'ats-boards': FetchedJobs });
+  const Fetches = z.object({
+    jsearch: FetchedJobs,
+    adzuna: FetchedJobs,
+    'ats-boards': FetchedJobs,
+    tavily: FetchedJobs,
+  });
   const Deduped = z.object({ jobs: z.array(NewJob), fetched: z.number(), failures: z.array(z.string()) });
   const Saved = Deduped.omit({ jobs: true }).extend({ saved: z.number(), changed: z.number() });
 
@@ -193,7 +209,7 @@ export function createIngestJobs({ db, sources, embedder }: IngestDeps) {
     execute: async ({ inputData }) => ({
       ...inputData,
       embedded: await embedNewJobs(db, embedder),
-      attempted: !!jsearchKey || !!adzuna || boards.length > 0,
+      attempted: !!jsearchKey || !!adzuna || boards.length > 0 || !!webSearch,
     }),
   });
 
@@ -204,7 +220,7 @@ export function createIngestJobs({ db, sources, embedder }: IngestDeps) {
     // A run is thousands of ads, already in the jobs table: nothing to gain from a second copy in Mastra's.
     options: { shouldPersistSnapshot: () => false },
   })
-    .parallel([createStep(jsearchTool), createStep(adzunaTool), createStep(boardsTool)])
+    .parallel([createStep(jsearchTool), createStep(adzunaTool), createStep(boardsTool), createStep(tavilyTool)])
     .then(dedupe)
     .then(save)
     .then(embed)

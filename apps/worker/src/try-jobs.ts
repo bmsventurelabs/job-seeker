@@ -30,7 +30,12 @@ const { profiles, jobs, jobScores, users } = schema;
 const database = createDatabase(databaseUrl!, { max: 3 });
 const model = { id: mastraModel('haiku'), apiKey: anthropicKey! } as const;
 const embedder = createEmbedder({ apiKey: openRouterKey! });
-const { JSEARCH_API_KEY: jsearchKey, ADZUNA_APP_ID: appId, ADZUNA_APP_KEY: appKey } = process.env;
+const {
+  JSEARCH_API_KEY: jsearchKey,
+  ADZUNA_APP_ID: appId,
+  ADZUNA_APP_KEY: appKey,
+  TAVILY_API_KEY: tavilyKey,
+} = process.env;
 const mastra = createMastra(databaseUrl!, undefined, {
   db: database.db,
   embedder,
@@ -39,6 +44,7 @@ const mastra = createMastra(databaseUrl!, undefined, {
     jsearchKey,
     adzuna: appId && appKey ? { appId, appKey } : undefined,
     boards: BOARDS,
+    tavilyKey,
     terms: SEARCH_TERMS,
   },
 });

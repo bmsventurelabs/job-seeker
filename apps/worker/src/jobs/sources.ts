@@ -27,7 +27,9 @@ export interface SourceOptions {
   /** Off without both. */
   adzuna?: { appId: string; appKey: string };
   boards?: Board[];
-  /** What to search JSearch and Adzuna for: they have no "everything" call. */
+  /** Tavily web search. Off without it, or without Claude to read the pages it finds. */
+  tavilyKey?: string;
+  /** What to search JSearch, Adzuna and Tavily for: they have no "everything" call. */
   terms?: string[];
   fetchImpl?: typeof fetch;
 }
@@ -42,10 +44,20 @@ export async function eachLimited<T>(items: T[], limit: number, work: (item: T) 
   );
 }
 
-async function getJson(fetchImpl: typeof fetch, label: string, url: string, headers?: Record<string, string>) {
+async function getJson(
+  fetchImpl: typeof fetch,
+  label: string,
+  url: string,
+  headers?: Record<string, string>,
+  body?: unknown,
+) {
   let res: Response;
   try {
-    res = await fetchImpl(url, { headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    res = await fetchImpl(url, {
+      headers: body === undefined ? headers : { ...headers, 'content-type': 'application/json' },
+      ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
   } catch {
     throw new Error(`${label}: unreachable`);
   }
@@ -61,7 +73,7 @@ async function getJson(fetchImpl: typeof fetch, label: string, url: string, head
 }
 
 /** What passes the schema: a listing with no title, or a link that isn't a web address, is left out. */
-function valid(candidates: unknown[]): NewJobType[] {
+export function valid(candidates: unknown[]): NewJobType[] {
   return candidates.flatMap((candidate) => {
     const job = NewJob.safeParse(candidate);
     return job.success ? [job.data] : [];
@@ -335,7 +347,7 @@ export function normaliseAshby(job: AshbyJob, board: Board): unknown {
  * Remote jobs, and jobs in South Africa. A company's offices elsewhere are no use to this product's users and cost a
  * vector each, and most jobs on a global company's board are there.
  */
-const reachable = (job: NewJobType) => job.remote || isInSouthAfrica(job.location);
+export const reachable = (job: NewJobType) => job.remote || isInSouthAfrica(job.location);
 
 async function boardPage(fetchImpl: typeof fetch, board: Board): Promise<unknown[]> {
   const { platform, slug } = board;
@@ -364,4 +376,155 @@ export async function fetchBoards(boards: Board[], fetchImpl: typeof fetch = fet
     }
   });
   return { jobs: result.jobs.filter(reachable), failures: result.failures };
+}
+
+// --- Tavily (web search) ---
+
+/** Where to search: the whole country, then the big cities, as each search brings back at most 20 pages. */
+export const TAVILY_PLACES = ['South Africa', 'Johannesburg', 'Cape Town', 'Durban', 'Pretoria'];
+/** Of the page's text, what the reader is shown: enough to tell an advert from a list, and to read its details. */
+const PAGE_TEXT_CHARS = 2_500;
+/** Of the page's text, what is kept as the job's description. */
+const DESCRIPTION_CHARS = 8_000;
+
+/** A page that answered a search: not yet known to be a job advert. */
+export interface WebResult {
+  url: string;
+  title: string;
+  /** What the reader is shown. */
+  text: string;
+  /** What is kept as the description, if it turns out to be an advert. */
+  description: string;
+  postedAt: string | null;
+}
+
+const TavilyAnswer = z.object({
+  results: z
+    .array(
+      z.looseObject({
+        url: z.string(),
+        title: z.string().nullish(),
+        content: z.string().nullish(),
+        raw_content: z.string().nullish(),
+        published_date: z.string().nullish(),
+      }),
+    )
+    .default([]),
+});
+
+/** Every search, in a fixed order: a term in each place. */
+export function tavilyQueries(terms: string[], places: string[] = TAVILY_PLACES): string[] {
+  return terms.flatMap((term) => places.map((place) => `${term} job vacancy ${place}`));
+}
+
+/**
+ * The share of the searches one run makes. Ingestion runs four times a day; each run takes the next quarter, so every
+ * search is made once a day for a quarter of the credits.
+ */
+export function tavilyShare<T>(queries: T[], now: Date, parts = 4): T[] {
+  const part = Math.floor(now.getTime() / ((24 * 3_600_000) / parts)) % parts;
+  return queries.filter((_, index) => index % parts === part);
+}
+
+/** The address without what only tracks the click: the same advert reached from two searches is one. */
+export function canonicalUrl(url: string): string | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+  parsed.hash = '';
+  for (const key of [...parsed.searchParams.keys()]) {
+    if (/^(utm_|fbclid$|gclid$|ref$|source$)/i.test(key)) parsed.searchParams.delete(key);
+  }
+  return parsed.toString();
+}
+
+const tidyText = (text: string) =>
+  text
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\s*\n\s*/g, '\n')
+    .trim();
+
+const dateOrNull = (value: string | null | undefined) => {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+};
+
+/** Searches the web for recent South African job adverts. Pages answering several searches come back once. */
+export async function searchTavily(
+  apiKey: string,
+  queries: string[],
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ results: WebResult[]; failures: string[] }> {
+  const found = new Map<string, WebResult>();
+  const failures: string[] = [];
+  await eachLimited(queries, CONCURRENCY, async (query) => {
+    try {
+      const body = await getJson(
+        fetchImpl,
+        'tavily',
+        'https://api.tavily.com/search',
+        { authorization: `Bearer ${apiKey}` },
+        {
+          query,
+          topic: 'general',
+          search_depth: 'basic',
+          max_results: 20,
+          time_range: 'week',
+          country: 'south africa',
+          include_raw_content: 'text',
+          include_published_date: true,
+        },
+      );
+      for (const result of TavilyAnswer.parse(body).results) {
+        const url = canonicalUrl(result.url);
+        if (!url || found.has(url)) continue;
+        const page = tidyText(result.raw_content || result.content || '');
+        found.set(url, {
+          url,
+          title: tidyText(result.title ?? ''),
+          text: page.slice(0, PAGE_TEXT_CHARS),
+          description: page.slice(0, DESCRIPTION_CHARS),
+          postedAt: dateOrNull(result.published_date),
+        });
+      }
+    } catch (err) {
+      failures.push(err instanceof z.ZodError ? 'tavily: unexpected shape' : (err as Error).message);
+    }
+  });
+  return { results: [...found.values()], failures };
+}
+
+/** What the reader says of one page. */
+export interface WebJobFields {
+  isJobAd: boolean;
+  title: string;
+  company: string;
+  location: string;
+  remote: boolean;
+  salaryMin: number;
+  salaryMax: number;
+}
+
+/** A page the reader took for an advert, in the shape of the `jobs` table. */
+export function normaliseWebJob(result: WebResult, fields: WebJobFields, externalId: string): unknown {
+  const location = fields.location.trim();
+  return {
+    source: 'tavily',
+    externalId,
+    url: result.url,
+    applyUrl: result.url,
+    title: fields.title.trim(),
+    company: fields.company.trim(),
+    location,
+    remote: fields.remote || saysRemote(location),
+    salaryMin: wholeRand(fields.salaryMin),
+    salaryMax: wholeRand(fields.salaryMax),
+    description: result.description,
+    postedAt: result.postedAt,
+  };
 }
