@@ -1,5 +1,5 @@
 // Tries the real parser on a CV, for the plan's Phase 1 test ("5 real CVs parse with every core field right"), while
-// there are no screens yet. Needs only ANTHROPIC_API_KEY: no database, no bucket, and nothing is stored. Prints personal
+// there are no screens yet. Needs only OPENROUTER_API_KEY: no database, no bucket, and nothing is stored. Prints personal
 // details to the terminal. Not part of the build.
 //   pnpm --filter @job-seeker/worker try-cv /path/to/cv.pdf
 import { readFile } from 'node:fs/promises';
@@ -10,9 +10,9 @@ import { CvError, extractText } from './cv/extract';
 import { createCvParser, flagMissing, parseCvText } from './mastra/parse-cv';
 
 const [file] = process.argv.slice(2);
-const apiKey = process.env.ANTHROPIC_API_KEY;
+const apiKey = process.env.OPENROUTER_API_KEY;
 if (!file) throw new Error('Usage: try-cv <file>');
-if (!apiKey) throw new Error('Set ANTHROPIC_API_KEY (apps/worker/.env)');
+if (!apiKey) throw new Error('Set OPENROUTER_API_KEY (apps/worker/.env)');
 
 const path = resolve(process.env.INIT_CWD ?? process.cwd(), file);
 try {

@@ -197,8 +197,8 @@ describe.skipIf(!available)('fetchWebJobs', () => {
   });
 });
 
-// The real thing, when a key is around (ANTHROPIC_API_KEY): costs a fraction of a cent.
-const key = process.env['ANTHROPIC_API_KEY'];
+// The real thing, when a key is around (OPENROUTER_API_KEY): costs a fraction of a cent.
+const key = process.env['OPENROUTER_API_KEY'];
 describe.skipIf(!key)('web-job-reader, live', () => {
   it('tells an advert from a list and a trick, and accepts the schema', async () => {
     const reader = createWebJobReader({ id: mastraModel('haiku'), apiKey: key! });

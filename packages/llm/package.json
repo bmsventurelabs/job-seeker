@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Claude client (Anthropic direct, standard terms) and prompts",
+  "description": "Claude models through OpenRouter (zero data retention) and prompts",
   "exports": {
     ".": "./src/index.ts"
   },
@@ -11,9 +11,6 @@
     "lint": "eslint .",
     "typecheck": "tsc -p .",
     "test": "vitest run --passWithNoTests"
-  },
-  "dependencies": {
-    "@anthropic-ai/sdk": "1.6.0"
   },
   "devDependencies": {
     "@job-seeker/config": "workspace:*",

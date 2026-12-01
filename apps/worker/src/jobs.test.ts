@@ -649,9 +649,10 @@ describe('JobScorerOutput', () => {
   });
 });
 
-// The real thing, when a key is around (ANTHROPIC_API_KEY): costs a fraction of a cent. A stand-in can't tell whether
-// Claude accepts the schema or whether the cache mark gets through Mastra.
-const key = process.env['ANTHROPIC_API_KEY'];
+// The real thing, when a key is around (OPENROUTER_API_KEY): costs a fraction of a cent. A stand-in can't tell whether
+// Claude accepts the schema through OpenRouter, with zero data retention required, or whether the cache mark gets
+// through Mastra.
+const key = process.env['OPENROUTER_API_KEY'];
 describe.skipIf(!key)('job-scorer, live', () => {
   const profile = `Lives in: Cape Town\nMay work in: South Africa\nYears of experience: 7\nTarget roles: Senior Accountant\nSkills: Xero, Sage, IFRS, month-end close, VAT returns, payroll, management accounts, audit preparation\n${'Prepared monthly management accounts and VAT returns for a group of retail companies, and led the year-end audit.\n'.repeat(40)}`;
   const accountant =

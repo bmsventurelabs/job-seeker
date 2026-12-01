@@ -13,7 +13,7 @@ import {
   tierFor,
 } from '@job-seeker/core';
 import { DAILY_AI_CALLS, type Db, loadSettings, schema, takeAiCall } from '@job-seeker/db';
-import { JOB_SCORER_INSTRUCTIONS, scorerJobPrompt, scorerProfilePrompt } from '@job-seeker/llm';
+import { JOB_SCORER_INSTRUCTIONS, PRIVATE_ROUTING, scorerJobPrompt, scorerProfilePrompt } from '@job-seeker/llm';
 import { Agent } from '@mastra/core/agent';
 import type { MastraModelConfig } from '@mastra/core/llm';
 import { createStep, createWorkflow } from '@mastra/core/workflows';
@@ -71,7 +71,11 @@ export async function scoreJob(agent: Agent<'job-scorer'>, profile: string, job:
         ],
       },
     ],
-    { structuredOutput: { schema: JobScorerOutput }, modelSettings: { maxOutputTokens: MAX_OUTPUT_TOKENS } },
+    {
+      ...PRIVATE_ROUTING,
+      structuredOutput: { schema: JobScorerOutput },
+      modelSettings: { maxOutputTokens: MAX_OUTPUT_TOKENS },
+    },
   );
   const output = JobScorerOutput.parse(result.object);
   return {

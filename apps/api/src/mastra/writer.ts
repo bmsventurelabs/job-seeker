@@ -3,7 +3,13 @@
 import { type ApplicationStatus, MAX_COVER_LETTER_CHARS } from '@job-seeker/contracts';
 import { formProfileText } from '@job-seeker/core';
 import { DAILY_AI_CALLS, type Db, schema, takeAiCall } from '@job-seeker/db';
-import { COVER_LETTER_INSTRUCTIONS, coverLetterPrompt, FOLLOW_UP_INSTRUCTIONS, followUpPrompt } from '@job-seeker/llm';
+import {
+  COVER_LETTER_INSTRUCTIONS,
+  coverLetterPrompt,
+  FOLLOW_UP_INSTRUCTIONS,
+  followUpPrompt,
+  PRIVATE_ROUTING,
+} from '@job-seeker/llm';
 import { Agent } from '@mastra/core/agent';
 import type { MastraModelConfig } from '@mastra/core/llm';
 import { and, eq } from 'drizzle-orm';
@@ -55,7 +61,7 @@ export function coverLetterWriter({ db, agent, dailyAiCalls = DAILY_AI_CALLS }: 
           .filter(Boolean)
           .join('\n'),
       }),
-      { modelSettings: { maxOutputTokens: MAX_OUTPUT_TOKENS } },
+      { ...PRIVATE_ROUTING, modelSettings: { maxOutputTokens: MAX_OUTPUT_TOKENS } },
     );
     const name = profile.data.basics.fullName?.trim();
     const letter = result.text.trim();
@@ -109,7 +115,11 @@ export function followUpWriter({ db, agent, dailyAiCalls = DAILY_AI_CALLS }: Wri
           .filter(Boolean)
           .join('\n'),
       }),
-      { instructions: FOLLOW_UP_INSTRUCTIONS, modelSettings: { maxOutputTokens: MAX_OUTPUT_TOKENS } },
+      {
+        ...PRIVATE_ROUTING,
+        instructions: FOLLOW_UP_INSTRUCTIONS,
+        modelSettings: { maxOutputTokens: MAX_OUTPUT_TOKENS },
+      },
     );
     const name = profile?.data.basics.fullName?.trim();
     const email = result.text.trim();

@@ -177,14 +177,11 @@
       </p>
       <ul>
         <li>
-          <strong>Anthropic (Claude)</strong>, in the United States and other countries, receives the text it needs for
-          each task: your CV and profile, job descriptions, and the questions on a form you are filling in. Under
-          Anthropic’s standard terms, this text is deleted within 30 days. Text flagged for breaking Anthropic’s usage
-          policy can be kept for up to 2 years.
-        </li>
-        <li>
-          <strong>OpenRouter</strong>, which turns your profile and job descriptions into numbers for matching, is used
-          only with providers that keep no data.
+          <strong>OpenRouter</strong>, in the United States, passes the text each task needs to the AI models that do
+          it: your CV and profile, job descriptions, and the questions on a form you are filling in. Claude, made by
+          Anthropic, reads and writes; another model turns your profile and job descriptions into numbers for matching.
+          We send this text only to providers that keep none of it once they have answered and don’t train on it, and a
+          request is refused rather than sent anywhere else.
         </li>
         <li>
           <strong>Sentry</strong>, in [Sentry region], receives our error reports, which hold ids but no CV, profile or

@@ -2,7 +2,7 @@
 import { CORE_FIELDS, CoreField, ParsedCv } from '@job-seeker/contracts';
 import { missingFields } from '@job-seeker/core';
 import { DAILY_AI_CALLS, type Db, schema, takeAiCall } from '@job-seeker/db';
-import { CV_PARSER_INSTRUCTIONS, cvParserPrompt } from '@job-seeker/llm';
+import { CV_PARSER_INSTRUCTIONS, cvParserPrompt, PRIVATE_ROUTING } from '@job-seeker/llm';
 import type { Storage } from '@job-seeker/storage';
 import { Agent } from '@mastra/core/agent';
 import type { MastraModelConfig } from '@mastra/core/llm';
@@ -56,6 +56,7 @@ function blanksToNull(value: unknown): unknown {
 /** One call to the agent. */
 export async function parseCvText(agent: Agent<'cv-parser'>, cvText: string): Promise<ParsedCv> {
   const result = await agent.generate(cvParserPrompt(cvText), {
+    ...PRIVATE_ROUTING,
     structuredOutput: { schema: CvParserOutput },
     modelSettings: { maxOutputTokens: MAX_OUTPUT_TOKENS },
   });

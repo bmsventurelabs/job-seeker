@@ -41,7 +41,7 @@ const worker = (running.worker = await startWorker({
   databaseUrl: env.DATABASE_URL,
   logger,
   storage: env.storage && createStorage(env.storage),
-  model: env.ANTHROPIC_API_KEY && { id: mastraModel('haiku'), apiKey: env.ANTHROPIC_API_KEY },
+  model: env.OPENROUTER_API_KEY && { id: mastraModel('haiku'), apiKey: env.OPENROUTER_API_KEY },
   embedder: env.OPENROUTER_API_KEY ? createEmbedder({ apiKey: env.OPENROUTER_API_KEY }) : undefined,
   jobSources: {
     jsearchKey: env.JSEARCH_API_KEY,

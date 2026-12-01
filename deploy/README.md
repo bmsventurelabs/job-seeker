@@ -132,8 +132,7 @@ made:
 
 | Key | Where |
 |---|---|
-| `ANTHROPIC_API_KEY` | console.anthropic.com → API keys |
-| `OPENROUTER_API_KEY` | openrouter.ai → Keys |
+| `OPENROUTER_API_KEY` | openrouter.ai → Keys (Claude and the vectors) |
 | `JSEARCH_API_KEY` | rapidapi.com → JSearch → subscribe, then your app's key |
 | `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` | developer.adzuna.com → your application |
 | `TAVILY_API_KEY` | app.tavily.com → API keys |

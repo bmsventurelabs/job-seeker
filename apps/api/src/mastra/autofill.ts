@@ -8,7 +8,7 @@ import {
 } from '@job-seeker/contracts';
 import { cleanLabel, formProfileText, isDemographic, matchOption, questionKey } from '@job-seeker/core';
 import { DAILY_AI_CALLS, type Db, schema, takeAiCall } from '@job-seeker/db';
-import { FORM_FILLER_INSTRUCTIONS, formFillerPrompt } from '@job-seeker/llm';
+import { FORM_FILLER_INSTRUCTIONS, formFillerPrompt, PRIVATE_ROUTING } from '@job-seeker/llm';
 import { Agent } from '@mastra/core/agent';
 import type { MastraModelConfig } from '@mastra/core/llm';
 import type { Mastra } from '@mastra/core/mastra';
@@ -83,7 +83,11 @@ export function createAutofillWorkflow({ db, agent, dailyAiCalls = DAILY_AI_CALL
           job: job ? `${job.title} at ${job.company}\n${job.description.slice(0, MAX_JOB_CHARS)}` : null,
           fields: fields.map(({ id, label, kind, required, options }) => ({ id, label, kind, required, options })),
         }),
-        { structuredOutput: { schema: FormFillerOutput }, modelSettings: { maxOutputTokens: MAX_OUTPUT_TOKENS } },
+        {
+          ...PRIVATE_ROUTING,
+          structuredOutput: { schema: FormFillerOutput },
+          modelSettings: { maxOutputTokens: MAX_OUTPUT_TOKENS },
+        },
       );
       return FormFillerOutput.parse(result.object).answers;
     } catch (err) {
