@@ -88,7 +88,11 @@ export function createSession({ apiUrl, extensionId, storage, launchWebAuthFlow,
 
   async function failure(res: Response): Promise<SessionError> {
     const body = (await res.json().catch(() => null)) as ErrorResponse | null;
-    return new SessionError('failed', body?.error?.message ?? 'Something went wrong. Try again.');
+    const code = body?.error?.code;
+    return new SessionError(
+      code === 'plan_limit' || code === 'rate_limited' ? code : 'failed',
+      body?.error?.message ?? 'Something went wrong. Try again.',
+    );
   }
 
   const post = (path: string, body: unknown) =>

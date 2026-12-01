@@ -121,6 +121,39 @@ test('deletes everything after asking, and signs out', async () => {
   await expect(page.getByText('Nothing tracked yet')).toBeVisible();
 });
 
+test('warns when the free plan is used up, and Upgrade opens the plan in Settings', async () => {
+  const limit = page.getByRole('alert').filter({ hasText: 'Free plan limit reached' });
+  const newProfile = async (name: string) => {
+    await page.getByLabel('Profile name', { exact: true }).fill(name);
+    await page.getByRole('button', { name: 'Paste text' }).click();
+    await page.getByLabel('Your CV as text', { exact: true }).fill('Thandi Mokoena\nPayroll administrator, Durban');
+    await page.getByRole('button', { name: 'Parse with AI' }).click();
+  };
+  await page.getByRole('button', { name: 'Profiles', exact: true }).click();
+  await newProfile('Payroll');
+  await expect(page.getByText('from your pasted CV')).toBeVisible({ timeout: 10_000 });
+  await page.getByRole('button', { name: 'Back to profiles' }).click();
+
+  // A second profile is past the free plan's one.
+  await newProfile('Bookkeeping');
+  await expect(limit).toContainText('The free plan has 1 profile.');
+  await shot('limit-profile');
+  await limit.getByRole('button', { name: 'Upgrade to Unlimited' }).click();
+  await expect(page.getByRole('heading', { name: 'Plan' })).toBeInViewport();
+  await expect(page.locator('section[data-spotlight]')).toContainText('Free');
+  await shot('limit-upgrade');
+
+  // One search a day: the second is refused. Leaving Settings by the bar doesn't bring the plan back into focus.
+  await page.getByRole('button', { name: 'Jobs', exact: true }).click();
+  await page.getByRole('button', { name: 'Search now' }).click();
+  await expect(page.getByText('Searching. New matches show here in a few minutes.')).toBeVisible();
+  await page.getByRole('button', { name: 'Search now' }).click();
+  await expect(limit).toContainText('The free plan searches once a day.');
+  await shot('limit-search');
+  await settings();
+  await expect(page.locator('section[data-spotlight]')).toHaveCount(0);
+});
+
 test('starts a new account on the free plan, and upgrades it through PayFast', async () => {
   await settings();
   await expect(page.getByText('Free', { exact: true })).toBeVisible();

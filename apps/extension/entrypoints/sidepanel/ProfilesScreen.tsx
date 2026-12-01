@@ -5,7 +5,7 @@ import { type DragEvent, type ReactNode, useEffect, useState } from 'react';
 import { ask } from '@/lib/ask';
 import { joined } from '@/lib/job-display';
 import { checkCvFile, completeness, cvSource, isReading, needCount } from '@/lib/profile-display';
-import { AppHeader, LinkIcon, PasteIcon, SparkleIcon, UploadIcon } from './parts';
+import { AppHeader, LinkIcon, PasteIcon, type Problem, ProblemLine, SparkleIcon, UploadIcon } from './parts';
 import { ProfileEditor } from './ProfileEditor';
 
 /** How often the list looks again while a CV is being read. */
@@ -132,7 +132,7 @@ function NewProfile({ onCreated, onSignedOut }: { onCreated(profileId: string): 
   const [file, setFile] = useState<File | null>(null);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<Problem>('');
 
   const ready = name.trim() !== '' && (source === 'paste' ? text.trim() !== '' : file !== null);
 
@@ -174,7 +174,7 @@ function NewProfile({ onCreated, onSignedOut }: { onCreated(profileId: string): 
     if (!created.ok) {
       setBusy(false);
       if (created.code === 'signed_out') onSignedOut();
-      else setError(created.message);
+      else setError(created);
       return;
     }
     const problem = await sendCv(created.data.id);
@@ -235,7 +235,7 @@ function NewProfile({ onCreated, onSignedOut }: { onCreated(profileId: string): 
           </label>
         </>
       )}
-      {error && <p role="status">{error}</p>}
+      <ProblemLine problem={error} />
       <button className="primary" disabled={!ready || busy} onClick={() => void submit()}>
         <SparkleIcon />
         {busy ? 'Sending…' : 'Parse with AI'}

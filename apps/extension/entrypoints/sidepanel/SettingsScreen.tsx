@@ -32,11 +32,13 @@ export const ANY_SITE = { origins: ['https://*/*', 'http://*/*'] };
 interface SettingsScreenProps {
   email: string;
   footer: ReactNode;
+  /** Opened from an Upgrade link: the plan is brought into view. */
+  toPlan?: boolean;
   onSignOut(): void;
   onSignedOut(): void;
 }
 
-export function SettingsScreen({ email, footer, onSignOut, onSignedOut }: SettingsScreenProps) {
+export function SettingsScreen({ email, footer, toPlan = false, onSignOut, onSignedOut }: SettingsScreenProps) {
   const [settings, setSettings] = useState<Settings | undefined>(undefined);
   const [error, setError] = useState('');
   const [deleting, setDeleting] = useState<'no' | 'asking' | 'busy'>('no');
@@ -201,6 +203,7 @@ export function SettingsScreen({ email, footer, onSignOut, onSignedOut }: Settin
           <PlanSection
             billing={billing}
             onBilling={setBilling}
+            spotlight={toPlan}
             reload={() => void loadBilling()}
             onSignedOut={onSignedOut}
           />
