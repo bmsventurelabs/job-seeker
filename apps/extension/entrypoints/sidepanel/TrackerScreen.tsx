@@ -13,7 +13,7 @@ import { southAfricanDay } from '@job-seeker/core';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { ask } from '@/lib/ask';
 import { COUNTED, counts, due, dueLine, shortDay, STATUS_LABELS, toCsv } from '@/lib/tracker';
-import { BackIcon, ClockIcon, Notice, PlusIcon, TrashIcon } from './parts';
+import { BackIcon, ClockIcon, Notice, PlusIcon, type Problem, ProblemLine, TrashIcon } from './parts';
 
 interface TrackerScreenProps {
   footer: ReactNode;
@@ -460,7 +460,7 @@ interface FollowUpEmailScreenProps {
 function FollowUpEmailScreen({ application, onBack, onSignedOut }: FollowUpEmailScreenProps) {
   const [text, setText] = useState<string | null>(null);
   const [writing, setWriting] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<Problem>('');
   const [copied, setCopied] = useState(false);
 
   async function write() {
@@ -471,7 +471,7 @@ function FollowUpEmailScreen({ application, onBack, onSignedOut }: FollowUpEmail
     setWriting(false);
     if (reply.ok) setText(reply.data.text);
     else if (reply.code === 'signed_out') onSignedOut();
-    else setError(reply.message);
+    else setError(reply);
   }
 
   async function copy() {
@@ -498,7 +498,7 @@ function FollowUpEmailScreen({ application, onBack, onSignedOut }: FollowUpEmail
           <span className="question-label" id="email-label">
             A draft for you to check, then send from your own email
           </span>
-          {error && <p role="status">{error}</p>}
+          <ProblemLine problem={error} />
           {text === null ? (
             <button className="primary" disabled={writing} onClick={() => void write()}>
               {writing ? 'Writing…' : 'Write follow-up email'}

@@ -196,6 +196,18 @@ describe('session', () => {
         message: 'No such job',
       });
     });
+
+    it('keeps the code when a limit is reached, so the panel can offer the upgrade', async () => {
+      const { session } = signedIn((path) =>
+        path.endsWith('/feedback')
+          ? json({ error: { code: 'plan_limit', message: 'The free plan searches once a day.' } }, 402)
+          : undefined,
+      );
+      await session.signIn();
+      await expect(session.setJobFeedback({ profileId: PROFILE, jobId: JOB, action: 'saved' })).rejects.toMatchObject({
+        code: 'plan_limit',
+      });
+    });
   });
 
   describe('profiles', () => {

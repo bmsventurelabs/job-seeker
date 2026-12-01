@@ -158,8 +158,12 @@ test('removes a job from the list, and Undo puts it back', async () => {
 });
 
 test('searches now, whatever the schedule in Settings', async () => {
+  await page.getByRole('button', { name: 'Search now' }).hover();
+  await page.waitForTimeout(600);
+  await shot('search-tip');
   await page.getByRole('button', { name: 'Search now' }).click();
   await expect(page.getByText('Searching. New matches show here in a few minutes.')).toBeVisible();
+  await shot('search-now');
 });
 
 test('opens on profiles when there is none, says so on jobs, and can still sign out', async () => {

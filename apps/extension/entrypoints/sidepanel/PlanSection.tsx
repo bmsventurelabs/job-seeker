@@ -1,21 +1,30 @@
 // The plan, in Settings: the free plan's limits and today's use, with the upgrade to Unlimited through PayFast; or the
 // unlimited plan's renewal, and cancelling it. Payment happens on PayFast's pages, in a tab of its own.
 import { type Billing, FREE_LIMITS, UNLIMITED_PRICE_ZAR } from '@job-seeker/contracts';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ask } from '@/lib/ask';
 import { shortDay } from '@/lib/tracker';
 
 interface PlanSectionProps {
   billing: Billing;
   onBilling(billing: Billing): void;
+  /** Reached from an Upgrade link: scrolled to and lit up once. */
+  spotlight?: boolean;
   /** Asks the api again: after paying, the plan changes once PayFast has told it. */
   reload(): void;
   onSignedOut(): void;
 }
 
-export function PlanSection({ billing, onBilling, reload, onSignedOut }: PlanSectionProps) {
+export function PlanSection({ billing, onBilling, spotlight = false, reload, onSignedOut }: PlanSectionProps) {
   const [step, setStep] = useState<'idle' | 'opening' | 'paying' | 'asking' | 'cancelling'>('idle');
   const [error, setError] = useState('');
+  const section = useRef<HTMLElement>(null);
+
+  // The light-up is a one-off animation in the stylesheet, from the moment the section appears.
+  useEffect(() => {
+    if (spotlight) section.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [spotlight]);
+  const spot = { ref: section, 'data-spotlight': spotlight || undefined };
 
   async function upgrade() {
     setStep('opening');
@@ -46,7 +55,7 @@ export function PlanSection({ billing, onBilling, reload, onSignedOut }: PlanSec
   if (billing.plan === 'unlimited') {
     const until = billing.paidUntil && shortDay(billing.paidUntil);
     return (
-      <section className="panel settings" aria-labelledby="plan-title">
+      <section className="panel settings" aria-labelledby="plan-title" {...spot}>
         <h3 id="plan-title">Plan</h3>
         <p className="plan-name">Unlimited · R{UNLIMITED_PRICE_ZAR} a month</p>
         <p className="muted small">
@@ -79,7 +88,7 @@ export function PlanSection({ billing, onBilling, reload, onSignedOut }: PlanSec
 
   const { today } = billing;
   return (
-    <section className="panel settings" aria-labelledby="plan-title">
+    <section className="panel settings" aria-labelledby="plan-title" {...spot}>
       <h3 id="plan-title">Plan</h3>
       <p className="plan-name">Free</p>
       <p className="muted small">

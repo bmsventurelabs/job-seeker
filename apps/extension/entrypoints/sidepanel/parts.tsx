@@ -1,5 +1,6 @@
 // Small pieces the screens share. The icons are the ones in docs/Job Seeker Extension UI.html.
-import type { ReactNode } from 'react';
+import { createContext, type ReactNode, useContext } from 'react';
+import type { ErrorCode } from '@/lib/messages';
 
 function Icon({ size, children }: { size: number; children: ReactNode }) {
   return (
@@ -31,10 +32,11 @@ export const SaveIcon = () => (
   </Icon>
 );
 
-export const RefreshIcon = () => (
+/** A bookmark with a plus: save the job on this tab. */
+export const SavePageIcon = () => (
   <Icon size={16}>
-    <path d="M20 11a8 8 0 1 0-2.3 5.7" />
-    <path d="M20 4v7h-7" />
+    <path d="M6 3h12v18l-6-4-6 4z" />
+    <path d="M12 7v6M9 10h6" />
   </Icon>
 );
 
@@ -198,6 +200,52 @@ export function Notice({ title, children, action }: NoticeProps) {
           {action.label}
         </button>
       )}
+    </div>
+  );
+}
+
+/** A line for the person: what went wrong, or what happened. A failed reply keeps its code. */
+export type Problem = string | { code: ErrorCode; message: string };
+
+/** Used up: the free plan's share for today, or the day's AI allowance. */
+export const isLimit = (problem: Problem) =>
+  typeof problem !== 'string' && (problem.code === 'plan_limit' || problem.code === 'rate_limited');
+
+export const problemText = (problem: Problem) => (typeof problem === 'string' ? problem : problem.message);
+
+/** Opens Settings at the plan, from anywhere signed in. */
+export const UpgradeContext = createContext<(() => void) | null>(null);
+
+/** A status line; a limit gets the warning card instead. */
+export function ProblemLine({ problem, className }: { problem: Problem; className?: string }) {
+  if (!problem) return null;
+  if (typeof problem !== 'string' && isLimit(problem))
+    return <LimitNotice code={problem.code} message={problem.message} />;
+  return (
+    <p className={className} role="status">
+      {problemText(problem)}
+    </p>
+  );
+}
+
+function LimitNotice({ code, message }: { code: ErrorCode; message: string }) {
+  const upgrade = useContext(UpgradeContext);
+  const free = code === 'plan_limit';
+  return (
+    <div className="limit" role="alert">
+      <span className="limit-icon">
+        <AlertIcon />
+      </span>
+      <div className="limit-body">
+        <strong className="limit-title">{free ? 'Free plan limit reached' : 'Today’s AI allowance is used up'}</strong>
+        <span className="limit-text">{message}</span>
+        {free && upgrade && (
+          <button className="limit-upgrade" onClick={upgrade}>
+            Upgrade to Unlimited
+            <span aria-hidden="true">→</span>
+          </button>
+        )}
+      </div>
     </div>
   );
 }

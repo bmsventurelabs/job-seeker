@@ -118,5 +118,6 @@ export interface Message<T extends RequestType = RequestType> {
   input: InputOf<T>;
 }
 
-export type ErrorCode = 'signed_out' | 'cancelled' | 'unreachable' | 'failed';
+/** plan_limit: the free plan's daily share is used up. rate_limited: the day's AI allowance is, on any plan. */
+export type ErrorCode = 'signed_out' | 'cancelled' | 'unreachable' | 'plan_limit' | 'rate_limited' | 'failed';
 export type Reply<T> = { ok: true; data: T } | { ok: false; code: ErrorCode; message: string };

@@ -8,7 +8,7 @@ import { browser } from 'wxt/browser';
 import { ask } from '@/lib/ask';
 import { type AutofillView, type FormView, progress, type RowStatus } from '@/lib/autofill';
 import type { PageChanged } from '@/lib/page';
-import { BackIcon, Notice, SearchIcon } from './parts';
+import { BackIcon, isLimit, Notice, type Problem, ProblemLine, problemText, SearchIcon } from './parts';
 
 const BUILDERS: Record<FormBuilder, string> = {
   greenhouse: 'Greenhouse',
@@ -49,7 +49,7 @@ const allow = (origin: string) => browser.permissions.request({ origins: [`${ori
 
 export function AutofillScreen({ profileId, job, tabId, onBack, onSignedOut }: AutofillScreenProps) {
   const [view, setView] = useState<AutofillView | undefined>(undefined);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<Problem>('');
   const [busy, setBusy] = useState(true);
   // One scan at a time; a page that moves on during one is scanned once it ends.
   const scanning = useRef(false);
@@ -86,7 +86,7 @@ export function AutofillScreen({ profileId, job, tabId, onBack, onSignedOut }: A
           setError('');
           setView(reply.data);
         } else if (reply.code === 'signed_out') onSignedOut();
-        else setError(reply.message);
+        else setError(reply);
       }),
     [read, onSignedOut],
   );
@@ -166,10 +166,12 @@ export function AutofillScreen({ profileId, job, tabId, onBack, onSignedOut }: A
         </div>
       </header>
       <main className="content detail">
-        {error && <p role="status">{error}</p>}
+        <ProblemLine problem={error} />
         {!view ? (
           error ? (
-            <Notice action={{ label: 'Try again', run: () => void scan() }}>{error}</Notice>
+            !isLimit(error) && (
+              <Notice action={{ label: 'Try again', run: () => void scan() }}>{problemText(error)}</Notice>
+            )
           ) : (
             <Notice>Looking for the application form…</Notice>
           )
@@ -272,7 +274,7 @@ interface CoverLetterCardProps {
 function CoverLetterCard({ profileId, jobId, busy, used, onUse, onSignedOut }: CoverLetterCardProps) {
   const [text, setText] = useState<string | null>(null);
   const [writing, setWriting] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<Problem>('');
 
   async function write(fresh: boolean) {
     setWriting(true);
@@ -281,7 +283,7 @@ function CoverLetterCard({ profileId, jobId, busy, used, onUse, onSignedOut }: C
     setWriting(false);
     if (reply.ok) setText(reply.data.text);
     else if (reply.code === 'signed_out') onSignedOut();
-    else setError(reply.message);
+    else setError(reply);
   }
 
   return (
@@ -292,7 +294,7 @@ function CoverLetterCard({ profileId, jobId, busy, used, onUse, onSignedOut }: C
       <span className="question-label" id="cover-label">
         Cover letter
       </span>
-      {error && <p role="status">{error}</p>}
+      <ProblemLine problem={error} />
       {text === null ? (
         <button className="primary" disabled={busy || writing} onClick={() => void write(false)}>
           {writing ? 'Writing…' : 'Write cover letter'}

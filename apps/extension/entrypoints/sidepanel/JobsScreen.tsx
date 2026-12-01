@@ -5,7 +5,7 @@ import { ask } from '@/lib/ask';
 import { jobPlace, joined, postedAgo, sourceLabel } from '@/lib/job-display';
 import { pageJob, type RawPage, readPage } from '@/lib/page-job';
 import { JobDetailScreen } from './JobDetailScreen';
-import { AppHeader, Notice, SearchIcon, TrashIcon } from './parts';
+import { AppHeader, Notice, type Problem, ProblemLine, SavePageIcon, SearchIcon, TrashIcon } from './parts';
 import { ANY_SITE } from './SettingsScreen';
 
 type Filter = (typeof JOB_LIST_FILTERS)[number];
@@ -33,7 +33,7 @@ export function JobsScreen({ profile, footer, onSignedOut }: JobsScreenProps) {
   const [error, setError] = useState('');
   const [openJobId, setOpenJobId] = useState<string | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
-  const [note, setNote] = useState('');
+  const [note, setNote] = useState<Problem>('');
   const [busy, setBusy] = useState(false);
   const [searching, setSearching] = useState(false);
   /** The job just removed, for Undo. */
@@ -86,7 +86,7 @@ export function JobsScreen({ profile, footer, onSignedOut }: JobsScreenProps) {
     setSearching(false);
     if (reply.ok) setNote('Searching. New matches show here in a few minutes.');
     else if (reply.code === 'signed_out') onSignedOut();
-    else setNote(reply.message);
+    else setNote(reply);
   }
 
   /** Takes a job off this profile's list ("not for me", so ranking learns from it too), with Undo. */
@@ -130,7 +130,8 @@ export function JobsScreen({ profile, footer, onSignedOut }: JobsScreenProps) {
 
   /** "Pages I visit": reads the job on this window's tab and saves it, for the worker to score. */
   async function saveFromTab() {
-    setNote('');
+    setNote('Reading the page…');
+    setRemoved(null);
     setBusy(true);
     try {
       const [tab] = await browser.tabs.query({ active: true, lastFocusedWindow: true });
@@ -153,7 +154,7 @@ export function JobsScreen({ profile, footer, onSignedOut }: JobsScreenProps) {
       const reply = await ask('jobs.fromPage', { profileId: profile.id, job });
       if (reply.ok) setNote(`Saved “${job.title}”. It’s scored in a minute or two, then shows under Saved.`);
       else if (reply.code === 'signed_out') onSignedOut();
-      else setNote(reply.message);
+      else setNote(reply);
     } finally {
       setBusy(false);
     }
@@ -211,26 +212,28 @@ export function JobsScreen({ profile, footer, onSignedOut }: JobsScreenProps) {
                 </button>
               ))}
             </div>
+            {settings?.sources.pages && (
+              <button
+                className="tool-button"
+                aria-label="Save job from this tab"
+                data-tip="Save the job on this tab"
+                disabled={busy}
+                onClick={() => void saveFromTab()}
+              >
+                <SavePageIcon />
+              </button>
+            )}
             <button
-              className="search-now"
+              className="tool-button"
               aria-label="Search now"
-              title="Search for new jobs now"
+              data-tip="Search for new jobs now"
               disabled={searching}
               onClick={() => void search()}
             >
               <SearchIcon size={16} />
             </button>
           </div>
-          {settings?.sources.pages && (
-            <button className="secondary compact save-page" disabled={busy} onClick={() => void saveFromTab()}>
-              {busy ? 'Reading the page…' : 'Save job from this tab'}
-            </button>
-          )}
-          {note && (
-            <p className="small muted" role="status">
-              {note}
-            </p>
-          )}
+          <ProblemLine problem={note} className="small muted" />
           {removed && (
             <p className="removed" role="status">
               <span className="removed-text">Removed “{removed.title}”</span>
