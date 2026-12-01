@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {
+  ADVERT_SITES,
   canonicalUrl,
   normaliseWebJob,
   searchTavily,
@@ -44,18 +45,25 @@ const fields = {
 };
 
 describe('searching', () => {
-  it('searches each term in each place, a quarter of them each run, all of them each day', () => {
+  it('searches the advert sites for each term in each place, then the web for a closing date', () => {
     const queries = tavilyQueries(['nurse', 'chef'], ['South Africa', 'Durban']);
     expect(queries).toEqual([
-      'nurse job vacancy South Africa',
-      'nurse job vacancy Durban',
-      'chef job vacancy South Africa',
-      'chef job vacancy Durban',
+      { query: 'nurse South Africa', sites: ADVERT_SITES },
+      { query: 'nurse Durban', sites: ADVERT_SITES },
+      { query: 'nurse vacancy South Africa "closing date" apply' },
+      { query: 'chef South Africa', sites: ADVERT_SITES },
+      { query: 'chef Durban', sites: ADVERT_SITES },
+      { query: 'chef vacancy South Africa "closing date" apply' },
     ]);
+    expect(ADVERT_SITES.some((site) => /pnet|careers24|careerjunction/.test(site))).toBe(false);
+  });
+
+  it('makes a quarter of the searches each run, and all of them each day', () => {
+    const queries = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
     const day = Date.UTC(2026, 11, 1);
     const shares = [0, 6, 12, 18].map((hour) => tavilyShare(queries, new Date(day + hour * 3_600_000)));
-    expect(shares.flat().sort()).toEqual([...queries].sort());
-    expect(shares.every((share) => share.length === 1)).toBe(true);
+    expect(shares.flat().sort()).toEqual(queries);
+    expect(shares.every((share) => share.length === 2)).toBe(true);
   });
 
   it('keeps one copy of a page, without what only tracks the click', () => {
@@ -65,11 +73,11 @@ describe('searching', () => {
     expect(canonicalUrl('not a url')).toBeNull();
   });
 
-  it('asks Tavily for South African pages of the past week, with their text, and merges the answers', async () => {
+  it('asks Tavily for South African pages with their text, keeps to the sites asked, and merges the answers', async () => {
     const asked: { headers: Record<string, string>; body: Record<string, unknown> }[] = [];
     const { results, failures } = await searchTavily(
       'tvly-key',
-      ['a', 'b'],
+      [{ query: 'a', sites: ['za.talent.com'] }, { query: 'b' }],
       tavilyFetch([advert, { ...advert, url: 'https://www.example.co.za/jobs/123' }], asked),
     );
     expect(failures).toEqual([]);
@@ -78,11 +86,13 @@ describe('searching', () => {
     expect(asked[0]!.body).toMatchObject({
       query: 'a',
       max_results: 20,
-      time_range: 'week',
       country: 'south africa',
       search_depth: 'basic',
       include_raw_content: 'text',
+      include_domains: ['za.talent.com'],
     });
+    expect(asked[0]!.body).not.toHaveProperty('time_range');
+    expect(asked[1]!.body).not.toHaveProperty('include_domains');
     expect(results).toEqual([
       {
         url: 'https://www.example.co.za/jobs/123',
@@ -97,8 +107,8 @@ describe('searching', () => {
   it('names the failure without the key', async () => {
     const down = (async () => new Response('no', { status: 432 })) as unknown as typeof fetch;
     const odd = (async () => new Response(JSON.stringify({ results: 'x' }))) as unknown as typeof fetch;
-    expect((await searchTavily('tvly-secret', ['a'], down)).failures).toEqual(['tavily: HTTP 432']);
-    expect((await searchTavily('tvly-secret', ['a'], odd)).failures).toEqual(['tavily: unexpected shape']);
+    expect((await searchTavily('tvly-secret', [{ query: 'a' }], down)).failures).toEqual(['tavily: HTTP 432']);
+    expect((await searchTavily('tvly-secret', [{ query: 'a' }], odd)).failures).toEqual(['tavily: unexpected shape']);
   });
 
   it('turns what the reader found into a job, salary in whole rand', () => {

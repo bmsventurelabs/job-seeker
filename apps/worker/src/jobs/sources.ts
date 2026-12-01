@@ -382,6 +382,35 @@ export async function fetchBoards(boards: Board[], fetchImpl: typeof fetch = fet
 
 /** Where to search: the whole country, then the big cities, as each search brings back at most 20 pages. */
 export const TAVILY_PLACES = ['South Africa', 'Johannesburg', 'Cape Town', 'Durban', 'Pretoria'];
+/**
+ * Sites whose pages are mostly one advert each. An open search mostly finds the job boards' lists ("25+ Bookkeeping
+ * Jobs in Johannesburg"), which hold no single job; on 2026-12-01 a search kept to these found 4 to 11 adverts in 20.
+ * PNet, Careers24 and CareerJunction stay out, as the plan doesn't take from them.
+ */
+export const ADVERT_SITES = [
+  'za.talent.com',
+  'myjobmag.co.za',
+  'jobmail.co.za',
+  'executiveplacements.com',
+  'jobvine.co.za',
+  'jobs.accaglobal.com',
+  'myworkdayjobs.com',
+  'successfactors.com',
+  'successfactors.eu',
+  'zohorecruit.com',
+  'smartrecruiters.com',
+  'bamboohr.com',
+  'recruitee.com',
+  'jobs.lever.co',
+  'greenhouse.io',
+  'ashbyhq.com',
+];
+
+/** One search: the words, and the sites it keeps to, if any. */
+export interface TavilyQuery {
+  query: string;
+  sites?: string[];
+}
 /** Of the page's text, what the reader is shown: enough to tell an advert from a list, and to read its details. */
 const PAGE_TEXT_CHARS = 2_500;
 /** Of the page's text, what is kept as the job's description. */
@@ -412,9 +441,15 @@ const TavilyAnswer = z.object({
     .default([]),
 });
 
-/** Every search, in a fixed order: a term in each place. */
-export function tavilyQueries(terms: string[], places: string[] = TAVILY_PLACES): string[] {
-  return terms.flatMap((term) => places.map((place) => `${term} job vacancy ${place}`));
+/**
+ * Every search, in a fixed order: for each term, the advert sites in each place, then the whole web for adverts that
+ * give a closing date, which finds employers' own careers pages.
+ */
+export function tavilyQueries(terms: string[], places: string[] = TAVILY_PLACES): TavilyQuery[] {
+  return terms.flatMap((term) => [
+    ...places.map((place) => ({ query: `${term} ${place}`, sites: ADVERT_SITES })),
+    { query: `${term} vacancy South Africa "closing date" apply` },
+  ]);
 }
 
 /**
@@ -457,12 +492,12 @@ const dateOrNull = (value: string | null | undefined) => {
 /** Searches the web for recent South African job adverts. Pages answering several searches come back once. */
 export async function searchTavily(
   apiKey: string,
-  queries: string[],
+  queries: TavilyQuery[],
   fetchImpl: typeof fetch = fetch,
 ): Promise<{ results: WebResult[]; failures: string[] }> {
   const found = new Map<string, WebResult>();
   const failures: string[] = [];
-  await eachLimited(queries, CONCURRENCY, async (query) => {
+  await eachLimited(queries, CONCURRENCY, async ({ query, sites }) => {
     try {
       const body = await getJson(
         fetchImpl,
@@ -474,10 +509,12 @@ export async function searchTavily(
           topic: 'general',
           search_depth: 'basic',
           max_results: 20,
-          time_range: 'week',
+          // No time_range: most adverts carry no date Tavily can read, and a week's limit left 6 pages of 60. The reader
+          // leaves out closed adverts, and ranking leaves out old ones.
           country: 'south africa',
           include_raw_content: 'text',
           include_published_date: true,
+          ...(sites ? { include_domains: sites } : {}),
         },
       );
       for (const result of TavilyAnswer.parse(body).results) {
