@@ -22,8 +22,9 @@ const Env = z
     // Google sign-in is off (503) until both are set.
     GOOGLE_CLIENT_ID: z.string().min(1).optional(),
     GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
-    // Claude, for the form-filler. Without it, autofill asks the person what their saved answers don't cover.
-    ANTHROPIC_API_KEY: z.string().min(1).optional(),
+    // OpenRouter, for Claude: the form-filler and the writer. Without it, autofill asks the person what their saved
+    // answers don't cover, and cover letters and follow-ups aren't drafted.
+    OPENROUTER_API_KEY: z.string().min(1).optional(),
     // PayFast, for the unlimited plan: upgrading answers 503 until all three are set. PAYFAST_SANDBOX=true for
     // sandbox.payfast.co.za.
     PAYFAST_MERCHANT_ID: z.string().min(1).optional(),

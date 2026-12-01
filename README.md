@@ -15,7 +15,7 @@ A Chrome extension for South African job seekers, backed by one server on xneelo
 | `packages/db` | Drizzle schema, migrations, job queue |
 | `packages/contracts` | Zod schemas shared by extension, api and worker |
 | `packages/core` | Pure logic: scoring rules, field matching |
-| `packages/llm` | Claude client and prompts |
+| `packages/llm` | Claude models (through OpenRouter) and prompts |
 | `packages/embeddings` | Vectors for profiles and jobs |
 | `packages/storage` | S3 client for Garage |
 | `packages/observability` | pino + Sentry |
@@ -75,7 +75,7 @@ pnpm --filter @job-seeker/extension e2e
 
 ## Trying the CV parser
 
-The quickest way to run the plan's Phase 1 test (5 real CVs, every core field right), without the extension. It needs `ANTHROPIC_API_KEY` in `apps/worker/.env`, stores nothing, and prints the person's details to the terminal.
+The quickest way to run the plan's Phase 1 test (5 real CVs, every core field right), without the extension. It needs `OPENROUTER_API_KEY` in `apps/worker/.env`, stores nothing, and prints the person's details to the terminal.
 
 ```bash
 pnpm --filter @job-seeker/worker try-cv /path/to/cv.pdf
@@ -83,7 +83,7 @@ pnpm --filter @job-seeker/worker try-cv /path/to/cv.pdf
 
 ## Trying the ranking
 
-The quickest way to run the plan's Phase 2 test (your own top 10 look right to you), without the extension and the worker. It needs `ANTHROPIC_API_KEY` and `OPENROUTER_API_KEY` in `apps/worker/.env`, and Postgres running with the migrations applied. `JSEARCH_API_KEY` and `ADZUNA_APP_ID` + `ADZUNA_APP_KEY` add the South African listings; without them it has only the public company boards, which are mostly remote tech jobs. It fetches jobs into the local database, ranks them for the CV as a throwaway user deleted at the end, and prints the top 10.
+The quickest way to run the plan's Phase 2 test (your own top 10 look right to you), without the extension and the worker. It needs `OPENROUTER_API_KEY` in `apps/worker/.env`, and Postgres running with the migrations applied. `JSEARCH_API_KEY` and `ADZUNA_APP_ID` + `ADZUNA_APP_KEY` add the South African listings; without them it has only the public company boards, which are mostly remote tech jobs. It fetches jobs into the local database, ranks them for the CV as a throwaway user deleted at the end, and prints the top 10.
 
 ```bash
 pnpm --filter @job-seeker/worker try-jobs /path/to/cv.pdf

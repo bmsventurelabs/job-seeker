@@ -20,15 +20,15 @@ import { embedProfile } from './profiles';
 
 const args = process.argv.slice(2);
 const file = args.find((arg) => !arg.startsWith('--'));
-const { ANTHROPIC_API_KEY: anthropicKey, OPENROUTER_API_KEY: openRouterKey, DATABASE_URL: databaseUrl } = process.env;
+const { OPENROUTER_API_KEY: openRouterKey, DATABASE_URL: databaseUrl } = process.env;
 if (!file) throw new Error('Usage: try-jobs <file> [--no-fetch]');
-for (const [name, value] of Object.entries({ anthropicKey, openRouterKey, databaseUrl })) {
-  if (!value) throw new Error(`Set ${name} (apps/worker/.env: ANTHROPIC_API_KEY, OPENROUTER_API_KEY, DATABASE_URL)`);
+for (const [name, value] of Object.entries({ openRouterKey, databaseUrl })) {
+  if (!value) throw new Error(`Set ${name} (apps/worker/.env: OPENROUTER_API_KEY, DATABASE_URL)`);
 }
 
 const { profiles, jobs, jobScores, users } = schema;
 const database = createDatabase(databaseUrl!, { max: 3 });
-const model = { id: mastraModel('haiku'), apiKey: anthropicKey! } as const;
+const model = { id: mastraModel('haiku'), apiKey: openRouterKey! } as const;
 const embedder = createEmbedder({ apiKey: openRouterKey! });
 const {
   JSEARCH_API_KEY: jsearchKey,

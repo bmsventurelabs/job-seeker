@@ -14,15 +14,14 @@ const Env = z.object({
   SENTRY_DSN: z.url().optional(),
   // Health check (compose healthcheck, deploy.sh): GET /healthz answers on this port while the worker is connected.
   PORT: z.coerce.number().int().positive().optional(),
-  // Claude for the agents. Without it, a CV job fails with a message saying so.
-  ANTHROPIC_API_KEY: z.string().min(1).optional(),
-  // Vectors for matching. Without it, profiles parse and save but aren't embedded.
+  // OpenRouter: Claude for the agents, and the vectors for matching. Without it, a CV job fails with a message saying
+  // so, and nothing is embedded or scored.
   OPENROUTER_API_KEY: z.string().min(1).optional(),
   // Job sources. Each is off without its key; the public company boards need none.
   JSEARCH_API_KEY: z.string().min(1).optional(),
   ADZUNA_APP_ID: z.string().min(1).optional(),
   ADZUNA_APP_KEY: z.string().min(1).optional(),
-  // Tavily web search, which also needs ANTHROPIC_API_KEY: Claude reads the pages it finds.
+  // Tavily web search, which also needs OPENROUTER_API_KEY: Claude reads the pages it finds.
   TAVILY_API_KEY: z.string().min(1).optional(),
 });
 export type Env = z.infer<typeof Env> & {

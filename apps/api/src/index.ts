@@ -52,8 +52,8 @@ process.once('SIGINT', () => void shutdown('SIGINT'));
 const database = (open.database = createDatabase(env.DATABASE_URL));
 const ai = (open.mastra = createMastra(env.DATABASE_URL, {
   db: database.db,
-  model: env.ANTHROPIC_API_KEY && { id: mastraModel('haiku'), apiKey: env.ANTHROPIC_API_KEY },
-  writerModel: env.ANTHROPIC_API_KEY && { id: mastraModel('sonnet'), apiKey: env.ANTHROPIC_API_KEY },
+  model: env.OPENROUTER_API_KEY && { id: mastraModel('haiku'), apiKey: env.OPENROUTER_API_KEY },
+  writerModel: env.OPENROUTER_API_KEY && { id: mastraModel('sonnet'), apiKey: env.OPENROUTER_API_KEY },
   // Logged by name only: a model error carries the request, which holds the person's profile.
   onAgentError: (err) => logger.error({ err: agentError(err) }, 'form-filler failed; asking the person instead'),
 }));

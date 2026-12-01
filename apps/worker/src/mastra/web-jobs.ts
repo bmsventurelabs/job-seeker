@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto';
 import type { NewJob } from '@job-seeker/contracts';
 import { type Db, schema } from '@job-seeker/db';
-import { WEB_JOB_READER_INSTRUCTIONS, webJobReaderPrompt } from '@job-seeker/llm';
+import { PRIVATE_ROUTING, WEB_JOB_READER_INSTRUCTIONS, webJobReaderPrompt } from '@job-seeker/llm';
 import { Agent } from '@mastra/core/agent';
 import type { MastraModelConfig } from '@mastra/core/llm';
 import { and, eq, inArray, sql } from 'drizzle-orm';
@@ -58,6 +58,7 @@ export const webJobId = (url: string) => createHash('sha256').update(url).digest
 /** One call: what the reader makes of a batch of pages. Pages it skipped come back as not adverts. */
 export async function readPages(reader: WebJobReader, pages: WebResult[]): Promise<(ReadPage | undefined)[]> {
   const result = await reader.generate([{ role: 'user', content: webJobReaderPrompt(pages) }], {
+    ...PRIVATE_ROUTING,
     structuredOutput: { schema: WebJobReaderOutput },
     modelSettings: { maxOutputTokens: MAX_OUTPUT_TOKENS },
   });

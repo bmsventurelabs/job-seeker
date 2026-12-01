@@ -33,7 +33,7 @@ Still to fill in before submitting: the [bracketed] items here and in `apps/site
 > Free: 1 profile, jobs ranked every morning, 5 autofills and 3 cover letters a day. Unlimited: R39 a month through
 > PayFast, with no daily limits and a second search each afternoon. Cancel any time in Settings.
 >
-> Your data is stored in South Africa. The text for AI tasks is processed by Anthropic and deleted within 30 days.
+> Your data is stored in South Africa. The text for AI tasks goes through OpenRouter to providers that keep none of it.
 > Delete my data in Settings removes your account and everything in it.
 
 **Privacy policy URL:** https://[site host]/privacy
@@ -95,8 +95,8 @@ Tick all three certifications:
 - I do not use or transfer user data for purposes that are unrelated to my item's single purpose.
 - I do not use or transfer user data to determine creditworthiness or for lending purposes.
 
-The approved use cases cover the AI processing: CV and job text go to Anthropic and OpenRouter only to provide the
-features the person uses, as the privacy policy says.
+The approved use cases cover the AI processing: CV and job text go through OpenRouter, to zero-retention providers
+only, to provide the features the person uses, as the privacy policy says.
 
 ## Before submitting
 
