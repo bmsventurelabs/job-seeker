@@ -33,7 +33,8 @@ Still to fill in before submitting: the [bracketed] items here and in `apps/site
 > Free: 1 profile, jobs ranked every morning, 5 autofills and 3 cover letters a day. Unlimited: R39 a month through
 > PayFast, with no daily limits and a second search each afternoon. Cancel any time in Settings.
 >
-> Your data is stored in South Africa. The text for AI tasks goes through OpenRouter to providers that keep none of it.
+> Your data is stored in South Africa, with 30-day backup copies in the EU. The text for AI tasks goes through
+> OpenRouter to providers that keep none of it.
 > Delete my data in Settings removes your account and everything in it.
 
 **Privacy policy URL:** https://[site host]/privacy
