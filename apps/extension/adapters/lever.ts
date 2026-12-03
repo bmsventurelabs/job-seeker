@@ -1,6 +1,6 @@
 // Lever's apply page (jobs.lever.co/<company>/<id>/apply): one list item per question, plain HTML controls with
 // stable names, the resume upload first, and the demographic survey in its own sections.
-import { isDemographic, keyFromLabel, type ProfileKey } from '@job-seeker/core';
+import { isDemographic, keyFromLabel, type ProfileKey } from '@job-crawler/core';
 import { byName, type Control, COVER_LETTER, kindOf, labelText, optionLabel, selectOptions, shown, text } from './dom';
 import type { Adapter, ScannedField } from './types';
 

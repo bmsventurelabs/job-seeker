@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, Settings } from '@job-seeker/contracts';
+import { DEFAULT_SETTINGS, Settings } from '@job-crawler/contracts';
 import { eq } from 'drizzle-orm';
 import type { Db } from './client';
 import { userSettings } from './schema';

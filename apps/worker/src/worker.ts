@@ -1,8 +1,8 @@
-import { createDatabase, deleteSpentAuth, ping, RENEWAL_GRACE_DAYS, schema, startQueue } from '@job-seeker/db';
-import type { Embedder } from '@job-seeker/embeddings';
-import type { Storage } from '@job-seeker/storage';
+import { createDatabase, deleteSpentAuth, ping, RENEWAL_GRACE_DAYS, schema, startQueue } from '@job-crawler/db';
+import type { Embedder } from '@job-crawler/embeddings';
+import type { Storage } from '@job-crawler/storage';
 import type { MastraModelConfig } from '@mastra/core/llm';
-import type { SearchSchedule } from '@job-seeker/contracts';
+import type { SearchSchedule } from '@job-crawler/contracts';
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import type { Logger } from 'pino';
 import type { SourceOptions } from './jobs/sources';

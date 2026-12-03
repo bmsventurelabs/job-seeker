@@ -1,9 +1,9 @@
 import { inspect } from 'node:util';
-import { EMPTY_PROFILE_DATA, ParsedCv } from '@job-seeker/contracts';
-import { createDatabase, type Database, schema, startQueue } from '@job-seeker/db';
-import { createTestDatabase, postgresAvailable, type TestDatabase } from '@job-seeker/db/testing';
-import type { Embedder } from '@job-seeker/embeddings';
-import type { Storage } from '@job-seeker/storage';
+import { EMPTY_PROFILE_DATA, ParsedCv } from '@job-crawler/contracts';
+import { createDatabase, type Database, schema, startQueue } from '@job-crawler/db';
+import { createTestDatabase, postgresAvailable, type TestDatabase } from '@job-crawler/db/testing';
+import type { Embedder } from '@job-crawler/embeddings';
+import type { Storage } from '@job-crawler/storage';
 import { createMockModel } from '@mastra/core/test-utils/llm-mock';
 import { eq } from 'drizzle-orm';
 import pg from 'pg';

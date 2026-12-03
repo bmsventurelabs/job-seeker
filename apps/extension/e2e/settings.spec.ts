@@ -181,7 +181,7 @@ test('starts a new account on the free plan, and upgrades it through PayFast', a
       ['m_payment_id', paymentId],
       ['pf_payment_id', '1089250'],
       ['payment_status', 'COMPLETE'],
-      ['item_name', 'Job Seeker Unlimited'],
+      ['item_name', 'Job Crawler Unlimited'],
       ['amount_gross', '39.00'],
       ['merchant_id', '10000100'],
       ['token', 'dc0521d3-55fe-269b-fa00-b647310d760f'],

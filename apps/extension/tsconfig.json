@@ -1,5 +1,5 @@
 {
-  "extends": ["@job-seeker/config/tsconfig.react.json", "./.wxt/tsconfig.json"],
+  "extends": ["@job-crawler/config/tsconfig.react.json", "./.wxt/tsconfig.json"],
   "compilerOptions": {
     "noEmit": true,
     "types": ["node"],

@@ -32,7 +32,7 @@ export const TokenResponse = z.object({
 export type TokenResponse = z.infer<typeof TokenResponse>;
 
 /** The privacy policy's date. A new version is agreed to again. */
-export const PRIVACY_POLICY_VERSION = '2026-11-09';
+export const PRIVACY_POLICY_VERSION = '2026-12-03';
 
 export const MeResponse = z.object({
   id: z.uuid(),

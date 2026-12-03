@@ -1,8 +1,8 @@
-# Job Seeker
+# Job Crawler
 
 A Chrome extension for South African job seekers, backed by one server on xneelo Cloud. The design is in
-`docs/Job Seeker — Architecture Plan.md`, next to this repo's folder, and the screens in
-`docs/Job Seeker Extension UI.html`. Built so far: the foundations, Phase 1 (profiles) and Phase 2 (jobs and ranking), with their screens. The tracker and settings screens come in Phase 4.
+`docs/Job Crawler — Architecture Plan.md`, next to this repo's folder, and the screens in
+`docs/Job Crawler Extension UI.html`. Built so far: the foundations, Phase 1 (profiles) and Phase 2 (jobs and ranking), with their screens. The tracker and settings screens come in Phase 4.
 
 ## Layout
 
@@ -42,7 +42,7 @@ For real sign-in, set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `apps/api
 "Google sign-in".
 
 ```bash
-DATABASE_URL=postgres://jobseeker:jobseeker@localhost:54330/jobseeker pnpm --filter @job-seeker/db migrate
+DATABASE_URL=postgres://jobcrawler:jobcrawler@localhost:54330/jobcrawler pnpm --filter @job-crawler/db migrate
 ```
 
 ```bash
@@ -59,10 +59,10 @@ pnpm ci:local
 ```
 
 The end-to-end test runs the built extension in Chromium against the real api, Postgres, Mastra and local bucket,
-with Google's page and the worker's CV reader stood in. Once, `pnpm --filter @job-seeker/extension exec playwright install chromium`; then:
+with Google's page and the worker's CV reader stood in. Once, `pnpm --filter @job-crawler/extension exec playwright install chromium`; then:
 
 ```bash
-pnpm --filter @job-seeker/extension e2e
+pnpm --filter @job-crawler/extension e2e
 ```
 
 ## Rules worth keeping
@@ -78,7 +78,7 @@ pnpm --filter @job-seeker/extension e2e
 The quickest way to run the plan's Phase 1 test (5 real CVs, every core field right), without the extension. It needs `OPENROUTER_API_KEY` in `apps/worker/.env`, stores nothing, and prints the person's details to the terminal.
 
 ```bash
-pnpm --filter @job-seeker/worker try-cv /path/to/cv.pdf
+pnpm --filter @job-crawler/worker try-cv /path/to/cv.pdf
 ```
 
 ## Trying the ranking
@@ -86,7 +86,7 @@ pnpm --filter @job-seeker/worker try-cv /path/to/cv.pdf
 The quickest way to run the plan's Phase 2 test (your own top 10 look right to you), without the extension and the worker. It needs `OPENROUTER_API_KEY` in `apps/worker/.env`, and Postgres running with the migrations applied. `JSEARCH_API_KEY` and `ADZUNA_APP_ID` + `ADZUNA_APP_KEY` add the South African listings; without them it has only the public company boards, which are mostly remote tech jobs. It fetches jobs into the local database, ranks them for the CV as a throwaway user deleted at the end, and prints the top 10.
 
 ```bash
-pnpm --filter @job-seeker/worker try-jobs /path/to/cv.pdf
+pnpm --filter @job-crawler/worker try-jobs /path/to/cv.pdf
 ```
 
 Add `--no-fetch` to rank against the jobs already fetched.

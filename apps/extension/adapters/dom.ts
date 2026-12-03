@@ -1,7 +1,7 @@
 // What every adapter needs from the page: reading a control, and setting it so the page's own scripts (React, mostly)
 // see the change as if the person had typed or clicked. Runs in the content script's isolated world.
-import type { FieldKind } from '@job-seeker/contracts';
-import { cleanLabel, matchOption } from '@job-seeker/core';
+import type { FieldKind } from '@job-crawler/contracts';
+import { cleanLabel, matchOption } from '@job-crawler/core';
 
 /** How to find a field's control again when filling, and how to set it. */
 export type Control =

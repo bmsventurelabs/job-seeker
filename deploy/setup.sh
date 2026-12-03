@@ -1,8 +1,8 @@
 #!/bin/sh
-# Prepares an Ubuntu 24.04 server for Job Seeker, and is safe to run again (after a change to this file or the
+# Prepares an Ubuntu 24.04 server for Job Crawler, and is safe to run again (after a change to this file or the
 # systemd units). From the repo checkout on the server:
 #
-#   sudo /srv/jobseeker/deploy/setup.sh
+#   sudo /srv/jobcrawler/deploy/setup.sh
 #
 # Expects the data volume mounted at /mnt/data first (deploy/README.md, "New server").
 set -eu
@@ -26,13 +26,13 @@ if [ ! -f /swapfile ]; then
 fi
 
 # SSH: keys only, no root login.
-cat >/etc/ssh/sshd_config.d/10-jobseeker.conf <<'EOF'
+cat >/etc/ssh/sshd_config.d/10-jobcrawler.conf <<'EOF'
 PasswordAuthentication no
 PermitRootLogin no
 EOF
 
 # Security updates install themselves; reboot at 03:30 when one needs it.
-cat >/etc/apt/apt.conf.d/52-jobseeker-reboot <<'EOF'
+cat >/etc/apt/apt.conf.d/52-jobcrawler-reboot <<'EOF'
 Unattended-Upgrade::Automatic-Reboot "true";
 Unattended-Upgrade::Automatic-Reboot-Time "03:30";
 EOF
@@ -55,21 +55,21 @@ systemctl enable --now docker fail2ban
 systemctl restart docker ssh
 
 # Settings: root only. Empty files to fill in from deploy/*.env.example.
-install -d -m 700 /etc/jobseeker
-for f in jobseeker.env app.env; do
-  [ -f "/etc/jobseeker/$f" ] || install -m 600 /dev/null "/etc/jobseeker/$f"
+install -d -m 700 /etc/jobcrawler
+for f in jobcrawler.env app.env; do
+  [ -f "/etc/jobcrawler/$f" ] || install -m 600 /dev/null "/etc/jobcrawler/$f"
 done
 
 # Data on the volume.
 if ! mountpoint -q /mnt/data; then
   echo "warning: /mnt/data isn't a mounted volume; data would land on the boot disk" >&2
 fi
-mkdir -p /mnt/data/postgres /mnt/data/garage/meta /mnt/data/garage/data /mnt/data/caddy /mnt/data/backups /var/lib/jobseeker
+mkdir -p /mnt/data/postgres /mnt/data/garage/meta /mnt/data/garage/data /mnt/data/caddy /mnt/data/backups /var/lib/jobcrawler
 
 # Deploys every minute, backups nightly.
-install -m 644 "$repo"/deploy/systemd/jobseeker-*.service "$repo"/deploy/systemd/jobseeker-*.timer /etc/systemd/system/
+install -m 644 "$repo"/deploy/systemd/jobcrawler-*.service "$repo"/deploy/systemd/jobcrawler-*.timer /etc/systemd/system/
 systemctl daemon-reload
-systemctl enable jobseeker-deploy.timer jobseeker-backup.timer
+systemctl enable jobcrawler-deploy.timer jobcrawler-backup.timer
 
 echo
-echo "Setup done. Fill in /etc/jobseeker/jobseeker.env and app.env, then deploy/README.md, \"First deploy\"."
+echo "Setup done. Fill in /etc/jobcrawler/jobcrawler.env and app.env, then deploy/README.md, \"First deploy\"."

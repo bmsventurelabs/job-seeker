@@ -16,7 +16,7 @@ export default defineConfig({
     // No secrets here or anywhere in this app: everything in it ships to users.
     const apiUrl = process.env.WXT_API_URL ?? 'http://localhost:3000';
     return {
-      name: 'Job Seeker',
+      name: 'Job Crawler',
       description: 'Find jobs in South Africa and fill in applications. You always press Submit.',
       // alarms and notifications: the hourly check for new jobs over the alert score and follow-ups due (Settings).
       permissions: ['sidePanel', 'identity', 'storage', 'activeTab', 'scripting', 'alarms', 'notifications'],
@@ -24,12 +24,12 @@ export default defineConfig({
       // Autofill asks for one site at a time, when the person presses it on a job; "Pages I visit" asks for all sites
       // when the person turns it on. Nothing is asked at install.
       optional_host_permissions: ['https://*/*', 'http://*/*'],
-      action: { default_title: 'Job Seeker' },
+      action: { default_title: 'Job Crawler' },
       ...(mode === 'development' ? { key: DEV_KEY } : {}),
     };
   },
   hooks: {
-    // The Web Store build (`pnpm build:store`) needs the real api: the .co.za name is still to be registered.
+    // The Web Store build needs the real api and site: `pnpm build:store` sets both.
     'build:before': (wxt) => {
       if (wxt.config.mode === 'production' && !process.env.WXT_API_URL) {
         throw new Error('Set WXT_API_URL to build for the Web Store');

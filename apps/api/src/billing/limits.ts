@@ -1,6 +1,6 @@
 // The free plan's limits (FREE_LIMITS), where each is used. The unlimited plan only counts.
-import { FREE_LIMITS } from '@job-seeker/contracts';
-import { type DailyCounter, type Db, isUnlimited, schema, takeDaily } from '@job-seeker/db';
+import { FREE_LIMITS } from '@job-crawler/contracts';
+import { type DailyCounter, type Db, isUnlimited, schema, takeDaily } from '@job-crawler/db';
 import { count, eq } from 'drizzle-orm';
 import { HttpError } from '../errors';
 

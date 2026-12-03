@@ -20,7 +20,7 @@ import type {
   Profile,
   ProfileData,
   ProfileList,
-} from '@job-seeker/contracts';
+} from '@job-crawler/contracts';
 import type { AutofillView, FormView } from './autofill';
 
 // The panel asks; the service worker answers. The panel never sees a token and never calls the api itself.

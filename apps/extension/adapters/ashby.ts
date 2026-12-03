@@ -2,7 +2,7 @@
 // .ashby-application-form-field-entry per field named by data-field-path (_systemfield_name, or a question's id), Yes / No
 // questions as a pair of toggle buttons, a location search, choices as fieldsets of radios or checkboxes, and the
 // diversity survey in .ashby-survey-form-container. Markup as on a live posting, 2026-11-08.
-import { isDemographic, keyFromLabel, type ProfileKey } from '@job-seeker/core';
+import { isDemographic, keyFromLabel, type ProfileKey } from '@job-crawler/core';
 import { type Control, COVER_LETTER, labelText, optionLabel, selectOptions, shown, text } from './dom';
 import type { Adapter, ScannedField } from './types';
 

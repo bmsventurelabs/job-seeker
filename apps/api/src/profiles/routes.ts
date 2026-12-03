@@ -15,10 +15,10 @@ import {
   ProfileId,
   type ProfileList,
   UpdateProfileRequest,
-} from '@job-seeker/contracts';
-import { missingFields } from '@job-seeker/core';
-import { type Db, schema } from '@job-seeker/db';
-import type { Storage } from '@job-seeker/storage';
+} from '@job-crawler/contracts';
+import { missingFields } from '@job-crawler/core';
+import { type Db, schema } from '@job-crawler/db';
+import type { Storage } from '@job-crawler/storage';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { Router } from 'express';
 import { coverLetterPrefix } from '../cover-letters/routes';

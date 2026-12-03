@@ -1,4 +1,4 @@
-import type { JobData, JobDetail, JobName, PageJobSaved } from '@job-seeker/contracts';
+import type { JobData, JobDetail, JobName, PageJobSaved } from '@job-crawler/contracts';
 import {
   PageJobRequest,
   JobFeedbackRequest,
@@ -7,9 +7,9 @@ import {
   JobListQuery,
   type JobSummary,
   ProfileId,
-} from '@job-seeker/contracts';
-import { dedupeKey, MAX_JOB_AGE_DAYS, sourcesFor, TIER_FLOORS } from '@job-seeker/core';
-import { type Db, loadSettings, schema } from '@job-seeker/db';
+} from '@job-crawler/contracts';
+import { dedupeKey, MAX_JOB_AGE_DAYS, sourcesFor, TIER_FLOORS } from '@job-crawler/core';
+import { type Db, loadSettings, schema } from '@job-crawler/db';
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { Router } from 'express';
 import { takeAllowance } from '../billing/limits';
@@ -69,7 +69,7 @@ export function jobRoutes({ db, sendJob, now = () => new Date() }: JobDeps): Rou
       eq(jobScores.profileId, profileId),
       sql`(${jobFeedback.action} is null or ${saved})`,
       sql`(${saved} or ${jobs.lastSeenAt} > ${oldest}::timestamptz)`,
-      // Age from when Job Seeker first found it, as ranking counts it.
+      // Age from when Job Crawler first found it, as ranking counts it.
       sql`(${saved} or ${jobs.createdAt} > ${newest}::timestamptz)`,
       sources.length ? inArray(jobs.source, sources) : sql`false`,
       or(isNull(jobs.addedBy), eq(jobs.addedBy, userId)),

@@ -14,4 +14,4 @@ tools
 *.md
 !**/README.md
 deploy/app.env
-deploy/jobseeker.env
+deploy/jobcrawler.env

@@ -1,15 +1,15 @@
 // The writer agent (Claude Sonnet): a cover letter for one job, from the profile without its contact details. The
 // person's name is added to the sign-off here, so it never goes to the model.
-import { type ApplicationStatus, MAX_COVER_LETTER_CHARS } from '@job-seeker/contracts';
-import { formProfileText } from '@job-seeker/core';
-import { DAILY_AI_CALLS, type Db, schema, takeAiCall } from '@job-seeker/db';
+import { type ApplicationStatus, MAX_COVER_LETTER_CHARS } from '@job-crawler/contracts';
+import { formProfileText } from '@job-crawler/core';
+import { DAILY_AI_CALLS, type Db, schema, takeAiCall } from '@job-crawler/db';
 import {
   COVER_LETTER_INSTRUCTIONS,
   coverLetterPrompt,
   FOLLOW_UP_INSTRUCTIONS,
   followUpPrompt,
   PRIVATE_ROUTING,
-} from '@job-seeker/llm';
+} from '@job-crawler/llm';
 import { Agent } from '@mastra/core/agent';
 import type { MastraModelConfig } from '@mastra/core/llm';
 import { and, eq } from 'drizzle-orm';

@@ -1,6 +1,6 @@
 // "Your profiles": the list, a new profile from a CV, and the editor open on top. Board 2 of
-// docs/Job Seeker Extension UI.html.
-import { CV_EXTENSIONS, MAX_CV_TEXT_CHARS, type Profile } from '@job-seeker/contracts';
+// docs/Job Crawler Extension UI.html.
+import { CV_EXTENSIONS, MAX_CV_TEXT_CHARS, type Profile } from '@job-crawler/contracts';
 import { type DragEvent, type ReactNode, useEffect, useState } from 'react';
 import { ask } from '@/lib/ask';
 import { joined } from '@/lib/job-display';

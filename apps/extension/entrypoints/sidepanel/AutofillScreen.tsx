@@ -1,8 +1,8 @@
-// The autofill assistant from docs/Job Seeker Extension UI.html: the form found and how much of it is filled, each
+// The autofill assistant from docs/Job Crawler Extension UI.html: the form found and how much of it is filled, each
 // field's state, and the question the workflow is waiting on. The person reviews and presses Submit on the page.
 // Where the form asks for a cover letter, a card writes one for the job to review and edit first (the mockup has no
 // such card). Once the person has submitted on the page, "I submitted" adds the application to the tracker.
-import { type FormBuilder, type FormField, MAX_COVER_LETTER_CHARS } from '@job-seeker/contracts';
+import { type FormBuilder, type FormField, MAX_COVER_LETTER_CHARS } from '@job-crawler/contracts';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { browser } from 'wxt/browser';
 import { ask } from '@/lib/ask';
@@ -98,7 +98,7 @@ export function AutofillScreen({ profileId, job, tabId, onBack, onSignedOut }: A
   // A form shown a page at a time (Workday): each new page the person continues to is read and filled in turn.
   useEffect(() => {
     const listener = (message: PageChanged, sender: { tab?: { id?: number } }) => {
-      if (message?.type !== 'jobseeker.page-changed' || sender.tab?.id !== tabId) return false;
+      if (message?.type !== 'jobcrawler.page-changed' || sender.tab?.id !== tabId) return false;
       setBusy(true);
       setView(undefined);
       void scan(true);
@@ -111,7 +111,7 @@ export function AutofillScreen({ profileId, job, tabId, onBack, onSignedOut }: A
   async function scanAgain(origin?: string) {
     // The click is what lets Chrome ask, so the permission comes before anything else.
     if (origin && !(await allow(origin))) {
-      setError('Job Seeker can only fill the form once you allow it on that site.');
+      setError('Job Crawler can only fill the form once you allow it on that site.');
       return;
     }
     setBusy(true);
@@ -209,7 +209,7 @@ export function AutofillScreen({ profileId, job, tabId, onBack, onSignedOut }: A
         )}
         <p className="small muted center">
           {view?.status === 'form' && (view.builder === 'workday' || view.builder === 'pnet')
-            ? 'Review each page, then continue on the page. Job Seeker fills the next one.'
+            ? 'Review each page, then continue on the page. Job Crawler fills the next one.'
             : 'Review, then submit on the page.'}
         </p>
       </div>
@@ -402,7 +402,7 @@ function NoForm({ view, busy, applyOrigin, onScan }: NoFormProps) {
       {embedded ? (
         <>
           <h2>The form is in a frame from {new URL(embedded).host}</h2>
-          <p>Allow Job Seeker there to fill it.</p>
+          <p>Allow Job Crawler there to fill it.</p>
           <button className="primary" disabled={busy} onClick={() => onScan(embedded)}>
             Allow and scan again
           </button>
@@ -410,7 +410,7 @@ function NoForm({ view, busy, applyOrigin, onScan }: NoFormProps) {
       ) : (
         <>
           <h2>
-            {view.status === 'no_access' ? 'Job Seeker can’t read this page' : 'No application form on this page'}
+            {view.status === 'no_access' ? 'Job Crawler can’t read this page' : 'No application form on this page'}
           </h2>
           <p>Open the application form, then scan again.</p>
           <button

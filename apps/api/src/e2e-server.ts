@@ -2,9 +2,9 @@
 // Mastra and local bucket on a throwaway database, with Google's page and the worker's CV reader stood in. "Google"
 // sends the browser straight back to the callback.
 import path from 'node:path';
-import { createDatabase, ping } from '@job-seeker/db';
-import { createTestDatabase } from '@job-seeker/db/testing';
-import { createStorage } from '@job-seeker/storage';
+import { createDatabase, ping } from '@job-crawler/db';
+import { createTestDatabase } from '@job-crawler/db/testing';
+import { createStorage } from '@job-crawler/storage';
 import express from 'express';
 import { pino } from 'pino';
 import { createApp } from './app';
@@ -23,9 +23,9 @@ const ai = createMastra(testDb.url, { db: database.db });
 const storage = createStorage({
   S3_ENDPOINT: process.env.TEST_S3_ENDPOINT ?? 'http://localhost:59010',
   S3_REGION: 'auto',
-  S3_BUCKET: 'jobseeker-e2e',
-  S3_ACCESS_KEY_ID: 'jobseeker',
-  S3_SECRET_ACCESS_KEY: 'jobseeker-dev-secret',
+  S3_BUCKET: 'jobcrawler-e2e',
+  S3_ACCESS_KEY_ID: 'jobcrawler',
+  S3_SECRET_ACCESS_KEY: 'jobcrawler-dev-secret',
   S3_FORCE_PATH_STYLE: true,
 });
 await storage.ensureBucket();

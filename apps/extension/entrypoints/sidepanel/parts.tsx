@@ -1,4 +1,4 @@
-// Small pieces the screens share. The icons are the ones in docs/Job Seeker Extension UI.html.
+// Small pieces the screens share. The icons are the ones in docs/Job Crawler Extension UI.html.
 import { createContext, type ReactNode, useContext } from 'react';
 import type { ErrorCode } from '@/lib/messages';
 
@@ -176,7 +176,7 @@ export function AppHeader({ children }: { children?: ReactNode }) {
     <header className="bar">
       <div className="brand">
         <Logo />
-        <span className="wordmark">Job Seeker</span>
+        <span className="wordmark">Job Crawler</span>
       </div>
       {children}
     </header>

@@ -1,4 +1,4 @@
-// The application tracker from docs/Job Seeker Extension UI.html: counts by status, the follow-ups due, and every
+// The application tracker from docs/Job Crawler Extension UI.html: counts by status, the follow-ups due, and every
 // application with its status. Manual by design: "I submitted" on the autofill screen or Add puts a row here, and the
 // person changes it. The edit screen and the follow-up email screen aren't in the mockup; they hold what the plan says
 // the person edits (notes, follow-up dates) and the AI-drafted follow-up email.
@@ -8,8 +8,8 @@ import {
   type ApplicationStatus,
   type ApplicationUpdate,
   MAX_APPLICATION_NOTES_CHARS,
-} from '@job-seeker/contracts';
-import { southAfricanDay } from '@job-seeker/core';
+} from '@job-crawler/contracts';
+import { southAfricanDay } from '@job-crawler/core';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { ask } from '@/lib/ask';
 import { COUNTED, counts, due, dueLine, shortDay, STATUS_LABELS, toCsv } from '@/lib/tracker';
@@ -165,7 +165,7 @@ export function TrackerScreen({ footer, onSignedOut }: TrackerScreenProps) {
             </div>
             {applications.length === 0 ? (
               <Notice title="Nothing tracked yet">
-                Press “I submitted” after applying from Job Seeker, or Add one you made elsewhere.
+                Press “I submitted” after applying from Job Crawler, or Add one you made elsewhere.
               </Notice>
             ) : (
               <ul className="applications" aria-label="All applications">
@@ -228,7 +228,7 @@ function download(csv: string) {
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = `Job Seeker applications ${southAfricanDay()}.csv`;
+  link.download = `Job Crawler applications ${southAfricanDay()}.csv`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

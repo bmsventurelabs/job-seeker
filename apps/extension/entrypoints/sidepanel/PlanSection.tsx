@@ -1,6 +1,6 @@
 // The plan, in Settings: the free plan's limits and today's use, with the upgrade to Unlimited through PayFast; or the
 // unlimited plan's renewal, and cancelling it. Payment happens on PayFast's pages, in a tab of its own.
-import { type Billing, FREE_LIMITS, UNLIMITED_PRICE_ZAR } from '@job-seeker/contracts';
+import { type Billing, FREE_LIMITS, UNLIMITED_PRICE_ZAR } from '@job-crawler/contracts';
 import { useEffect, useRef, useState } from 'react';
 import { ask } from '@/lib/ask';
 import { shortDay } from '@/lib/tracker';

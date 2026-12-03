@@ -1,4 +1,4 @@
-import type { JobSource, JobTier } from '@job-seeker/contracts';
+import type { JobSource, JobTier } from '@job-crawler/contracts';
 
 const SOURCES: Record<JobSource, string> = {
   greenhouse: 'Greenhouse',

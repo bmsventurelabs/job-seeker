@@ -1,7 +1,7 @@
 // The job-scorer agent and the rank-jobs workflow, per profile: rule filters → vector shortlist (top 30) → job-scorer in
 // parallel → save scores. Scores last until the profile or the job changes, so a run only pays for jobs new to the profile.
 import { createHash } from 'node:crypto';
-import { JobTier, type ProfileData } from '@job-seeker/contracts';
+import { JobTier, type ProfileData } from '@job-crawler/contracts';
 import {
   adjustScore,
   clampScore,
@@ -11,9 +11,9 @@ import {
   scoringProfile,
   sourcesFor,
   tierFor,
-} from '@job-seeker/core';
-import { DAILY_AI_CALLS, type Db, loadSettings, schema, takeAiCall } from '@job-seeker/db';
-import { JOB_SCORER_INSTRUCTIONS, PRIVATE_ROUTING, scorerJobPrompt, scorerProfilePrompt } from '@job-seeker/llm';
+} from '@job-crawler/core';
+import { DAILY_AI_CALLS, type Db, loadSettings, schema, takeAiCall } from '@job-crawler/db';
+import { JOB_SCORER_INSTRUCTIONS, PRIVATE_ROUTING, scorerJobPrompt, scorerProfilePrompt } from '@job-crawler/llm';
 import { Agent } from '@mastra/core/agent';
 import type { MastraModelConfig } from '@mastra/core/llm';
 import { createStep, createWorkflow } from '@mastra/core/workflows';
@@ -132,7 +132,7 @@ export async function filterJobs(
         isNotNull(jobs.embedding),
         sql`${jobFeedback.jobId} is null`,
         gt(jobs.lastSeenAt, new Date(now.getTime() - MAX_JOB_AGE_DAYS * 86_400_000)),
-        // Age from when Job Seeker first found it: boards keep real, open jobs listed for months after posting.
+        // Age from when Job Crawler first found it: boards keep real, open jobs listed for months after posting.
         gt(jobs.createdAt, new Date(now.getTime() - settings.maxJobAgeDays * 86_400_000)),
         inArray(jobs.source, sources),
         or(isNull(jobs.addedBy), eq(jobs.addedBy, profile.userId)),

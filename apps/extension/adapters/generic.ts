@@ -2,8 +2,8 @@
 // application (an email field or a file upload, and a few more), fills what the profile holds by the field's label,
 // and sends everything else to the autofill workflow, whose form-filler drafts it or asks the person. Custom widgets it
 // can't read are left to the person. A form with a password field is a sign-in or sign-up: never touched.
-import { MAX_FORM_FIELDS } from '@job-seeker/contracts';
-import { isDemographic, keyFromLabel } from '@job-seeker/core';
+import { MAX_FORM_FIELDS } from '@job-crawler/contracts';
+import { isDemographic, keyFromLabel } from '@job-crawler/core';
 import { byId, byName, type Control, COVER_LETTER, kindOf, labelText, optionLabel, selectOptions, shown } from './dom';
 import type { Adapter, ScannedField } from './types';
 
@@ -64,14 +64,14 @@ function labelFor(el: Fillable, group: boolean): string {
 
 let marked = 0;
 
-/** A selector that finds the control again: its id, its name, or a mark Job Seeker puts on it. */
+/** A selector that finds the control again: its id, its name, or a mark Job Crawler puts on it. */
 function selectorFor(el: Fillable): string {
   if (el.id) return byId(el.id);
   if (el.name && document.querySelectorAll(byName(el.tagName.toLowerCase(), el.name)).length === 1) {
     return byName(el.tagName.toLowerCase(), el.name);
   }
-  if (!el.dataset.jobseekerField) el.dataset.jobseekerField = String(++marked);
-  return `[data-jobseeker-field="${el.dataset.jobseekerField}"]`;
+  if (!el.dataset.jobcrawlerField) el.dataset.jobcrawlerField = String(++marked);
+  return `[data-jobcrawler-field="${el.dataset.jobcrawlerField}"]`;
 }
 
 /**

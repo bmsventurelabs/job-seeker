@@ -9,9 +9,9 @@ coverage/
 .env
 .env.*
 !.env.example
-# The server's real settings, generated locally; they belong in /etc/jobseeker.
+# The server's real settings, generated locally; they belong in /etc/jobcrawler.
 deploy/app.env
-deploy/jobseeker.env
+deploy/jobcrawler.env
 # WXT
 .output/
 .wxt/

@@ -6,7 +6,7 @@
 // dialog. Markup as documented from live applications by atsfill (github.com/shbernal/atsfill,
 // docs/adapters/successfactors.md, 2026-10-27) and ezapply (github.com/wwilliamx07/ezapply, 2026-11-06). The newer
 // step-by-step "reimagined" application (body.cxApplyEnabled) is not mapped by anyone yet: the AI fallback reads it.
-import { isDemographic, keyFromLabel, type ProfileKey } from '@job-seeker/core';
+import { isDemographic, keyFromLabel, type ProfileKey } from '@job-crawler/core';
 import {
   byName,
   type Control,
@@ -37,11 +37,11 @@ const CV = /\b(cv|resume|résumé|curriculum vitae)\b/i;
 const root = () => document.querySelector('#rcmJobApplicationCtr') ?? document.querySelector('form#careerform');
 
 let marked = 0;
-/** Ids change on every draw: a field is found again by its name, or by a mark Job Seeker puts on it. */
+/** Ids change on every draw: a field is found again by its name, or by a mark Job Crawler puts on it. */
 function mark(el: Element): string {
   const element = el as HTMLElement;
-  if (!element.dataset.jobseekerField) element.dataset.jobseekerField = `sf${++marked}`;
-  return `[data-jobseeker-field="${element.dataset.jobseekerField}"]`;
+  if (!element.dataset.jobcrawlerField) element.dataset.jobcrawlerField = `sf${++marked}`;
+  return `[data-jobcrawler-field="${element.dataset.jobcrawlerField}"]`;
 }
 
 export const successfactors: Adapter = {

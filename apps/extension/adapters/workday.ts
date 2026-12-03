@@ -4,7 +4,7 @@
 // it ("name--legalName--firstName"), and a label ending in * is required. Dropdowns are buttons opening a listbox,
 // "How did you hear about us?" and the phone code are search prompts, and the CV upload is file-upload-input-ref.
 // Markup as atsfill documents it from live postings, November 2026: github.com/shbernal/atsfill, docs/adapters/workday.md.
-import { isDemographic, keyFromLabel, type ProfileKey } from '@job-seeker/core';
+import { isDemographic, keyFromLabel, type ProfileKey } from '@job-crawler/core';
 import { type Control, listboxValue, optionLabel, readListbox, shown, text } from './dom';
 import type { Adapter, ScannedField } from './types';
 

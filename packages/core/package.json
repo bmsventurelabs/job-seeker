@@ -1,5 +1,5 @@
 {
-  "name": "@job-seeker/core",
+  "name": "@job-crawler/core",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -12,8 +12,8 @@
     "test": "vitest run --passWithNoTests"
   },
   "devDependencies": {
-    "@job-seeker/config": "workspace:*",
-    "@job-seeker/contracts": "workspace:*",
+    "@job-crawler/config": "workspace:*",
+    "@job-crawler/contracts": "workspace:*",
     "eslint": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

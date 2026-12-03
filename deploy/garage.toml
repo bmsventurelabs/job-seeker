@@ -1,5 +1,5 @@
 # Garage, one node: the S3-compatible bucket. Secrets come from the environment (GARAGE_RPC_SECRET,
-# GARAGE_ADMIN_TOKEN, set in compose.yml from /etc/jobseeker/jobseeker.env).
+# GARAGE_ADMIN_TOKEN, set in compose.yml from /etc/jobcrawler/jobcrawler.env).
 metadata_dir = "/var/lib/garage/meta"
 data_dir = "/var/lib/garage/data"
 db_engine = "sqlite"

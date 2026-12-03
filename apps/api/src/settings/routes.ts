@@ -1,7 +1,7 @@
-import { type Alerts, AlertsQuery, type Settings, SettingsUpdate } from '@job-seeker/contracts';
-import { sourcesFor, southAfricanDay } from '@job-seeker/core';
-import { type Db, loadSettings, saveSettings, schema } from '@job-seeker/db';
-import type { Storage } from '@job-seeker/storage';
+import { type Alerts, AlertsQuery, type Settings, SettingsUpdate } from '@job-crawler/contracts';
+import { sourcesFor, southAfricanDay } from '@job-crawler/core';
+import { type Db, loadSettings, saveSettings, schema } from '@job-crawler/db';
+import type { Storage } from '@job-crawler/storage';
 import { and, desc, eq, gt, inArray, isNull, lte, notInArray, or, sql } from 'drizzle-orm';
 import { Router } from 'express';
 import { applicationPrefix } from '../applications/routes';

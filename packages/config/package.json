@@ -1,5 +1,5 @@
 {
-  "name": "@job-seeker/config",
+  "name": "@job-crawler/config",
   "version": "0.0.0",
   "private": true,
   "type": "module",

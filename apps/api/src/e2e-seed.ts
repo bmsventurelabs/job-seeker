@@ -1,9 +1,9 @@
 // For apps/extension's end-to-end test only, like e2e-server.ts: a person with a profile and a ranked list, as the
 // worker would have left them, and a stand-in for the worker's CV reader. Both are tested in apps/worker.
-import { EMPTY_PROFILE_DATA, type JobSource, type JobTier, type ProfileData } from '@job-seeker/contracts';
-import { missingFields, tierFor } from '@job-seeker/core';
-import { type Db, schema } from '@job-seeker/db';
-import type { Storage } from '@job-seeker/storage';
+import { EMPTY_PROFILE_DATA, type JobSource, type JobTier, type ProfileData } from '@job-crawler/contracts';
+import { missingFields, tierFor } from '@job-crawler/core';
+import { type Db, schema } from '@job-crawler/db';
+import type { Storage } from '@job-crawler/storage';
 import { eq } from 'drizzle-orm';
 
 const { jobs, jobScores, oauthAccounts, profiles, subscriptions, users } = schema;

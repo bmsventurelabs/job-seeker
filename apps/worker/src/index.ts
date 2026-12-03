@@ -1,8 +1,8 @@
 import { createServer, type Server } from 'node:http';
-import { createEmbedder } from '@job-seeker/embeddings';
-import { mastraModel } from '@job-seeker/llm';
-import { flushSentry, sentryLogHooks, startSentry } from '@job-seeker/observability';
-import { createStorage } from '@job-seeker/storage';
+import { createEmbedder } from '@job-crawler/embeddings';
+import { mastraModel } from '@job-crawler/llm';
+import { flushSentry, sentryLogHooks, startSentry } from '@job-crawler/observability';
+import { createStorage } from '@job-crawler/storage';
 import { pino } from 'pino';
 import { loadEnv } from './env';
 import { BOARDS, SEARCH_TERMS } from './jobs/catalogue';

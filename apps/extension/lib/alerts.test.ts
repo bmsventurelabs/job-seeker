@@ -1,4 +1,4 @@
-import type { Alerts } from '@job-seeker/contracts';
+import type { Alerts } from '@job-crawler/contracts';
 import { describe, expect, it } from 'vitest';
 import { checkAlerts } from './alerts';
 

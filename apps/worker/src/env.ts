@@ -1,4 +1,4 @@
-import { StorageEnv } from '@job-seeker/storage';
+import { StorageEnv } from '@job-crawler/storage';
 import { z } from 'zod';
 
 // Read once at startup; a missing or malformed variable stops the process with a clear message.

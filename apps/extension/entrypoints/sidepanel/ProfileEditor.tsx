@@ -1,6 +1,6 @@
-// "Edit profile": review what the CV gave, fill what it didn't, save. Board 3 of docs/Job Seeker Extension UI.html.
+// "Edit profile": review what the CV gave, fill what it didn't, save. Board 3 of docs/Job Crawler Extension UI.html.
 // Saving embeds the profile again; a new profile's first ranking follows its first embedding (apps/worker).
-import type { CoreField, EducationEntry, ExperienceEntry, Profile, ProfileData } from '@job-seeker/contracts';
+import type { CoreField, EducationEntry, ExperienceEntry, Profile, ProfileData } from '@job-crawler/contracts';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { ask } from '@/lib/ask';
 import { joined } from '@/lib/job-display';

@@ -7,7 +7,7 @@ import {
   PASTED_CV_FILE_NAME,
   type Profile,
   type ProfileData,
-} from '@job-seeker/contracts';
+} from '@job-crawler/contracts';
 
 const PASTED = PASTED_CV_FILE_NAME;
 

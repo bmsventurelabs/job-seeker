@@ -1,9 +1,9 @@
 // The ingest-jobs workflow, run on a schedule: fetch all sources in parallel → de-duplicate → save → embed new jobs.
 // JSearch, Adzuna, the boards and Tavily web search are Mastra tools; each normalises what it fetches to the shape of the `jobs` table.
-import { NewJob } from '@job-seeker/contracts';
-import { dedupeJobs, dedupeKey, jobText } from '@job-seeker/core';
-import { type Db, schema } from '@job-seeker/db';
-import type { Embedder } from '@job-seeker/embeddings';
+import { NewJob } from '@job-crawler/contracts';
+import { dedupeJobs, dedupeKey, jobText } from '@job-crawler/core';
+import { type Db, schema } from '@job-crawler/db';
+import type { Embedder } from '@job-crawler/embeddings';
 import { createTool } from '@mastra/core/tools';
 import { createStep, createWorkflow } from '@mastra/core/workflows';
 import { asc, eq, inArray, isNull, sql } from 'drizzle-orm';

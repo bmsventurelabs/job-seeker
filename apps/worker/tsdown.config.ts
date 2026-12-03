@@ -7,6 +7,6 @@ export default defineConfig({
   platform: 'node',
   target: 'node24',
   format: 'esm',
-  deps: { alwaysBundle: [/^@job-seeker\//] },
+  deps: { alwaysBundle: [/^@job-crawler\//] },
   sourcemap: true,
 });

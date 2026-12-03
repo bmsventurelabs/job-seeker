@@ -1,5 +1,5 @@
 {
-  "name": "@job-seeker/observability",
+  "name": "@job-crawler/observability",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -16,7 +16,7 @@
     "pino": "10.4.0"
   },
   "devDependencies": {
-    "@job-seeker/config": "workspace:*",
+    "@job-crawler/config": "workspace:*",
     "@types/node": "catalog:",
     "eslint": "catalog:",
     "typescript": "catalog:",

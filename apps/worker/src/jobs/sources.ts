@@ -1,7 +1,7 @@
 // The job sources: each fetches its listings and turns them into the shape of the `jobs` table. A source or a page that
 // fails costs only itself. API keys travel in URLs and headers, so an error names the source and status, nothing more.
-import { type NewJob as NewJobType, NewJob } from '@job-seeker/contracts';
-import { htmlToText, isInSouthAfrica, saysRemote } from '@job-seeker/core';
+import { type NewJob as NewJobType, NewJob } from '@job-crawler/contracts';
+import { htmlToText, isInSouthAfrica, saysRemote } from '@job-crawler/core';
 import { z } from 'zod';
 
 /** Covers reading the answer too: a big board with its ads is many megabytes. */

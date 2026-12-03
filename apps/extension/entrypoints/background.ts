@@ -1,6 +1,6 @@
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
-import { southAfricanDay } from '@job-seeker/core';
+import { southAfricanDay } from '@job-crawler/core';
 import { createAutofill } from '@/lib/autofill';
 import type { InputOf, Message, Reply, Requests, RequestType } from '@/lib/messages';
 import type { PageRequest } from '@/lib/page';

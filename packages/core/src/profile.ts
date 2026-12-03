@@ -1,4 +1,4 @@
-import type { CoreField, ProfileData } from '@job-seeker/contracts';
+import type { CoreField, ProfileData } from '@job-crawler/contracts';
 
 const empty = (value: string | null) => !value?.trim();
 

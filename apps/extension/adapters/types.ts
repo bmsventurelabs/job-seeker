@@ -1,4 +1,4 @@
-import type { FormBuilder } from '@job-seeker/contracts';
+import type { FormBuilder } from '@job-crawler/contracts';
 import type { PageField } from '@/lib/page';
 import type { Control } from './dom';
 

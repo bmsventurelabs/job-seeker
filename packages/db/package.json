@@ -1,5 +1,5 @@
 {
-  "name": "@job-seeker/db",
+  "name": "@job-crawler/db",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -21,8 +21,8 @@
     "pg-boss": "12.38.0"
   },
   "devDependencies": {
-    "@job-seeker/config": "workspace:*",
-    "@job-seeker/contracts": "workspace:*",
+    "@job-crawler/config": "workspace:*",
+    "@job-crawler/contracts": "workspace:*",
     "@types/node": "catalog:",
     "@types/pg": "8.23.1",
     "drizzle-kit": "0.31.11",

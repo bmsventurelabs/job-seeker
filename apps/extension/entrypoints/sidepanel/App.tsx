@@ -1,5 +1,5 @@
-// The side panel: sign in, then the jobs, profiles, tracker and settings screens from docs/Job Seeker Extension UI.html.
-import type { MeResponse, Profile } from '@job-seeker/contracts';
+// The side panel: sign in, then the jobs, profiles, tracker and settings screens from docs/Job Crawler Extension UI.html.
+import type { MeResponse, Profile } from '@job-crawler/contracts';
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import { ask } from '@/lib/ask';
@@ -86,7 +86,7 @@ function Welcome({ children }: { children: ReactNode }) {
     <main className="sign-in">
       <div className="brand">
         <Logo />
-        <span className="wordmark">Job Seeker</span>
+        <span className="wordmark">Job Crawler</span>
       </div>
       {children}
     </main>

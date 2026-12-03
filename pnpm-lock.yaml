@@ -32,7 +32,7 @@ importers:
 
   .:
     devDependencies:
-      '@job-seeker/config':
+      '@job-crawler/config':
         specifier: workspace:*
         version: link:packages/config
       eslint:
@@ -102,25 +102,25 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@job-seeker/config':
+      '@job-crawler/config':
         specifier: workspace:*
         version: link:../../packages/config
-      '@job-seeker/contracts':
+      '@job-crawler/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@job-seeker/core':
+      '@job-crawler/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@job-seeker/db':
+      '@job-crawler/db':
         specifier: workspace:*
         version: link:../../packages/db
-      '@job-seeker/llm':
+      '@job-crawler/llm':
         specifier: workspace:*
         version: link:../../packages/llm
-      '@job-seeker/observability':
+      '@job-crawler/observability':
         specifier: workspace:*
         version: link:../../packages/observability
-      '@job-seeker/storage':
+      '@job-crawler/storage':
         specifier: workspace:*
         version: link:../../packages/storage
       '@types/express':
@@ -157,13 +157,13 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@job-seeker/config':
+      '@job-crawler/config':
         specifier: workspace:*
         version: link:../../packages/config
-      '@job-seeker/contracts':
+      '@job-crawler/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@job-seeker/core':
+      '@job-crawler/core':
         specifier: workspace:*
         version: link:../../packages/core
       '@playwright/test':
@@ -238,28 +238,28 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@job-seeker/config':
+      '@job-crawler/config':
         specifier: workspace:*
         version: link:../../packages/config
-      '@job-seeker/contracts':
+      '@job-crawler/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@job-seeker/core':
+      '@job-crawler/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@job-seeker/db':
+      '@job-crawler/db':
         specifier: workspace:*
         version: link:../../packages/db
-      '@job-seeker/embeddings':
+      '@job-crawler/embeddings':
         specifier: workspace:*
         version: link:../../packages/embeddings
-      '@job-seeker/llm':
+      '@job-crawler/llm':
         specifier: workspace:*
         version: link:../../packages/llm
-      '@job-seeker/observability':
+      '@job-crawler/observability':
         specifier: workspace:*
         version: link:../../packages/observability
-      '@job-seeker/storage':
+      '@job-crawler/storage':
         specifier: workspace:*
         version: link:../../packages/storage
       '@types/node':
@@ -314,7 +314,7 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@job-seeker/config':
+      '@job-crawler/config':
         specifier: workspace:*
         version: link:../config
       eslint:
@@ -329,10 +329,10 @@ importers:
 
   packages/core:
     devDependencies:
-      '@job-seeker/config':
+      '@job-crawler/config':
         specifier: workspace:*
         version: link:../config
-      '@job-seeker/contracts':
+      '@job-crawler/contracts':
         specifier: workspace:*
         version: link:../contracts
       eslint:
@@ -357,10 +357,10 @@ importers:
         specifier: 12.38.0
         version: 12.38.0(@opentelemetry/api@1.10.0)
     devDependencies:
-      '@job-seeker/config':
+      '@job-crawler/config':
         specifier: workspace:*
         version: link:../config
-      '@job-seeker/contracts':
+      '@job-crawler/contracts':
         specifier: workspace:*
         version: link:../contracts
       '@types/node':
@@ -387,7 +387,7 @@ importers:
 
   packages/embeddings:
     devDependencies:
-      '@job-seeker/config':
+      '@job-crawler/config':
         specifier: workspace:*
         version: link:../config
       '@types/node':
@@ -405,7 +405,7 @@ importers:
 
   packages/llm:
     devDependencies:
-      '@job-seeker/config':
+      '@job-crawler/config':
         specifier: workspace:*
         version: link:../config
       '@types/node':
@@ -430,7 +430,7 @@ importers:
         specifier: 10.4.0
         version: 10.4.0
     devDependencies:
-      '@job-seeker/config':
+      '@job-crawler/config':
         specifier: workspace:*
         version: link:../config
       '@types/node':
@@ -458,7 +458,7 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@job-seeker/config':
+      '@job-crawler/config':
         specifier: workspace:*
         version: link:../config
       '@types/node':

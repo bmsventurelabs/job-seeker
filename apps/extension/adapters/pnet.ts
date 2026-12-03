@@ -67,7 +67,7 @@ export const pnet: Adapter = {
       const saved = text(section.querySelector('[data-testid="fileName"]'));
       const chosen = [...section.querySelectorAll<HTMLInputElement>('input[type="radio"]')].find((r) => r.checked);
       const upload = section.querySelector<HTMLInputElement>('input[type="file"]');
-      if (upload) upload.dataset.jobseekerField = 'pnet-cv';
+      if (upload) upload.dataset.jobcrawlerField = 'pnet-cv';
       if (saved || chosen || upload) {
         const done = !!(saved || chosen);
         fields.push({
@@ -78,7 +78,7 @@ export const pnet: Adapter = {
           options: [],
           plan: done ? 'done' : upload ? 'cv' : 'left',
           key: null,
-          control: { type: 'file', selector: '[data-jobseeker-field="pnet-cv"]' },
+          control: { type: 'file', selector: '[data-jobcrawler-field="pnet-cv"]' },
         });
       }
     }

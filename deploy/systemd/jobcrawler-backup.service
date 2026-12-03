@@ -1,0 +1,9 @@
+# Nightly database backup (deploy/backup.sh). Logs: journalctl -u jobcrawler-backup
+[Unit]
+Description=Job Crawler: back up the database
+Wants=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/srv/jobcrawler/deploy/backup.sh

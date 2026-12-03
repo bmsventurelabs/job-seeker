@@ -3,7 +3,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
-import { checkCvFileName, MAX_CV_BYTES, MAX_CV_TEXT_CHARS } from '@job-seeker/contracts';
+import { checkCvFileName, MAX_CV_BYTES, MAX_CV_TEXT_CHARS } from '@job-crawler/contracts';
 import { parseOffice } from 'officeparser';
 import WordExtractor from 'word-extractor';
 
@@ -32,7 +32,7 @@ export async function extractText(name: string, data: Buffer): Promise<string> {
     text = data.toString('utf8');
   } else {
     // Both readers want a file: a private temp folder, removed afterwards.
-    const dir = await mkdtemp(join(tmpdir(), 'jobseeker-cv-'));
+    const dir = await mkdtemp(join(tmpdir(), 'jobcrawler-cv-'));
     const file = join(dir, `document${ext}`);
     try {
       await writeFile(file, data);

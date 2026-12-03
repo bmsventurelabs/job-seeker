@@ -10,7 +10,7 @@ import type {
   JobTier,
   ParseStatus,
   ProfileData,
-} from '@job-seeker/contracts';
+} from '@job-crawler/contracts';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -27,7 +27,7 @@ import {
   vector,
 } from 'drizzle-orm/pg-core';
 
-/** openai/text-embedding-3-large through OpenRouter (@job-seeker/embeddings). */
+/** openai/text-embedding-3-large through OpenRouter (@job-crawler/embeddings). */
 export const EMBEDDING_DIMENSIONS = 3072;
 
 const id = () => uuid('id').primaryKey().defaultRandom();
@@ -211,7 +211,7 @@ export const savedAnswers = pgTable(
     profileId: uuid('profile_id')
       .notNull()
       .references(() => profiles.id, { onDelete: 'cascade' }),
-    /** As the form asked it, without its required mark. Found again by @job-seeker/core's questionKey. */
+    /** As the form asked it, without its required mark. Found again by @job-crawler/core's questionKey. */
     question: text('question').notNull(),
     answer: text('answer').notNull(),
     createdAt: createdAt(),

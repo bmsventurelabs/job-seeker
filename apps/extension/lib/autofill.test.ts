@@ -1,4 +1,4 @@
-import { type AutofillStep, EMPTY_PROFILE_DATA, type Profile } from '@job-seeker/contracts';
+import { type AutofillStep, EMPTY_PROFILE_DATA, type Profile } from '@job-crawler/contracts';
 import { describe, expect, it } from 'vitest';
 import { type AutofillDeps, bytesToBase64, createAutofill, type FormView, progress } from './autofill';
 import type { FillReport, PageField, PageRequest, PageScan } from './page';
@@ -49,7 +49,7 @@ const FIELDS: PageField[] = [
 ];
 
 function fakes(over: Partial<AutofillDeps> & { scans?: (PageScan | null)[][]; failFill?: string[] } = {}) {
-  const fills: Extract<PageRequest, { type: 'jobseeker.fill' }>[] = [];
+  const fills: Extract<PageRequest, { type: 'jobcrawler.fill' }>[] = [];
   const started: Parameters<AutofillDeps['startAutofill']>[0][] = [];
   const saved: Parameters<AutofillDeps['saveCoverLetter']>[0][] = [];
   let scanRound = 0;
@@ -58,7 +58,7 @@ function fakes(over: Partial<AutofillDeps> & { scans?: (PageScan | null)[][]; fa
     waitForLoad: async () => {},
     inject: async () => scans[0]!.map((_, i) => i),
     ask: async <T>(_tab: number, frameId: number, request: PageRequest) => {
-      if (request.type === 'jobseeker.scan') {
+      if (request.type === 'jobcrawler.scan') {
         const round = scans[Math.min(scanRound, scans.length - 1)]!;
         if (frameId === round.length - 1) scanRound++;
         return round[frameId] as T;

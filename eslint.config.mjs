@@ -1,1 +1,1 @@
-export { default } from '@job-seeker/config/eslint';
+export { default } from '@job-crawler/config/eslint';

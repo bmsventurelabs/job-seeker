@@ -1,6 +1,6 @@
 // Field matching for autofill: which profile value a form field asks for, how a saved answer is found again, and which
 // option of a choice an answer means. Used by the extension's adapters and the api's autofill workflow.
-import type { ProfileData } from '@job-seeker/contracts';
+import type { ProfileData } from '@job-crawler/contracts';
 
 /** What a form can ask for that the profile holds. */
 export const PROFILE_KEYS = [

@@ -5,10 +5,10 @@ import {
   type FieldAnswer,
   FieldAnswer as FieldAnswerSchema,
   FormField,
-} from '@job-seeker/contracts';
-import { cleanLabel, formProfileText, isDemographic, matchOption, questionKey } from '@job-seeker/core';
-import { DAILY_AI_CALLS, type Db, schema, takeAiCall } from '@job-seeker/db';
-import { FORM_FILLER_INSTRUCTIONS, formFillerPrompt, PRIVATE_ROUTING } from '@job-seeker/llm';
+} from '@job-crawler/contracts';
+import { cleanLabel, formProfileText, isDemographic, matchOption, questionKey } from '@job-crawler/core';
+import { DAILY_AI_CALLS, type Db, schema, takeAiCall } from '@job-crawler/db';
+import { FORM_FILLER_INSTRUCTIONS, formFillerPrompt, PRIVATE_ROUTING } from '@job-crawler/llm';
 import { Agent } from '@mastra/core/agent';
 import type { MastraModelConfig } from '@mastra/core/llm';
 import type { Mastra } from '@mastra/core/mastra';

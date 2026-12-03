@@ -1,5 +1,5 @@
-import { ExtensionId } from '@job-seeker/contracts';
-import { StorageEnv } from '@job-seeker/storage';
+import { ExtensionId } from '@job-crawler/contracts';
+import { StorageEnv } from '@job-crawler/storage';
 import { z } from 'zod';
 
 // Read once at startup; a missing or malformed variable stops the process with a clear message.

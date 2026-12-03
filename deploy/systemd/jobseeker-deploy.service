@@ -1,9 +1,0 @@
-# Deploys origin/main when it moved (deploy/deploy.sh). Logs: journalctl -u jobseeker-deploy
-[Unit]
-Description=Job Seeker: deploy the newest main
-Wants=network-online.target docker.service
-After=network-online.target docker.service
-
-[Service]
-Type=oneshot
-ExecStart=/srv/jobseeker/deploy/deploy.sh

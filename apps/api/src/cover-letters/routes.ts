@@ -1,7 +1,7 @@
-import type { CoverLetter } from '@job-seeker/contracts';
-import { CoverLetterRequest, ProfileId, SaveCoverLetterRequest } from '@job-seeker/contracts';
-import { type Db, schema } from '@job-seeker/db';
-import type { Storage } from '@job-seeker/storage';
+import type { CoverLetter } from '@job-crawler/contracts';
+import { CoverLetterRequest, ProfileId, SaveCoverLetterRequest } from '@job-crawler/contracts';
+import { type Db, schema } from '@job-crawler/db';
+import type { Storage } from '@job-crawler/storage';
 import { and, eq } from 'drizzle-orm';
 import { type Request, Router } from 'express';
 import { takeAllowance } from '../billing/limits';

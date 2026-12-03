@@ -28,7 +28,7 @@ export default defineContentScript({
       return { form: true, builder: adapter.builder, fields: fields.map(({ control: _, ...field }) => field) };
     }
 
-    async function fillAll(request: Extract<PageRequest, { type: 'jobseeker.fill' }>): Promise<FillReport> {
+    async function fillAll(request: Extract<PageRequest, { type: 'jobcrawler.fill' }>): Promise<FillReport> {
       const report: FillReport = {};
       // Files first: an upload can draw the form again (SuccessFactors), dropping what was typed before it.
       for (const file of request.files) {
@@ -47,8 +47,8 @@ export default defineContentScript({
 
     const listener = (message: PageRequest, sender: { id?: string }, sendResponse: (reply: unknown) => void) => {
       if (sender.id !== browser.runtime.id) return false;
-      if (message?.type === 'jobseeker.scan') void scan().then(sendResponse, () => sendResponse(null));
-      else if (message?.type === 'jobseeker.fill') void fillAll(message).then(sendResponse, () => sendResponse(null));
+      if (message?.type === 'jobcrawler.scan') void scan().then(sendResponse, () => sendResponse(null));
+      else if (message?.type === 'jobcrawler.fill') void fillAll(message).then(sendResponse, () => sendResponse(null));
       else return false;
       return true;
     };
@@ -68,7 +68,7 @@ export default defineContentScript({
           if (now === last) return;
           last = now;
           if (now)
-            void browser.runtime.sendMessage({ type: 'jobseeker.page-changed' } satisfies PageChanged).catch(() => {});
+            void browser.runtime.sendMessage({ type: 'jobcrawler.page-changed' } satisfies PageChanged).catch(() => {});
         }, SETTLE_MS);
       });
       observer.observe(document.body, { childList: true, subtree: true, characterData: true });

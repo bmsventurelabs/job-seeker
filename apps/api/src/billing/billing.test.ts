@@ -1,8 +1,8 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { Billing, Checkout, EMPTY_PROFILE_DATA, ErrorResponse, FREE_LIMITS } from '@job-seeker/contracts';
-import { createDatabase, type Database, ping, schema } from '@job-seeker/db';
-import { createTestDatabase, postgresAvailable, type TestDatabase } from '@job-seeker/db/testing';
+import { Billing, Checkout, EMPTY_PROFILE_DATA, ErrorResponse, FREE_LIMITS } from '@job-crawler/contracts';
+import { createDatabase, type Database, ping, schema } from '@job-crawler/db';
+import { createTestDatabase, postgresAvailable, type TestDatabase } from '@job-crawler/db/testing';
 import { eq } from 'drizzle-orm';
 import { pino } from 'pino';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -47,11 +47,11 @@ describe('PayFast signatures', () => {
           ['return_url', 'https://api.example.co.za/billing/done'],
           ['cancel_url', ''],
           ['amount', '39.00'],
-          ['item_name', 'Job Seeker Unlimited'],
+          ['item_name', 'Job Crawler Unlimited'],
         ],
         SANDBOX.passphrase,
       ),
-    ).toBe('9e4ca0cbd5d692746102c9a328125bf2');
+    ).toBe('354909c054e8fc6d23d98f6cff0365da');
   });
 
   it('signs an API call with its variables sorted by name', () => {
@@ -67,7 +67,7 @@ describe('PayFast signatures', () => {
     const form = checkoutForm(SANDBOX, {
       paymentId: 'p1',
       amount: 39,
-      itemName: 'Job Seeker Unlimited',
+      itemName: 'Job Crawler Unlimited',
       returnUrl: 'https://a/done',
       cancelUrl: 'https://a/cancelled',
       notifyUrl: 'https://a/notify',
@@ -86,7 +86,7 @@ describe('PayFast signatures', () => {
   });
 
   it('checks a notification’s signature over the fields as sent, and its source', () => {
-    const body = notification({ m_payment_id: 'p1', amount_gross: '39.00', item_name: 'Job Seeker Unlimited' });
+    const body = notification({ m_payment_id: 'p1', amount_gross: '39.00', item_name: 'Job Crawler Unlimited' });
     expect(validSignature(parseNotification(body), SANDBOX.passphrase)).toBe(true);
     expect(validSignature(parseNotification(body.replace('39.00', '3.00')), SANDBOX.passphrase)).toBe(false);
     expect(validSignature(parseNotification(body), 'another')).toBe(false);

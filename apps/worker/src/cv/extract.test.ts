@@ -1,5 +1,5 @@
 // Tiny real files, built here, as in Side'ish's extract test.
-import { MAX_CV_BYTES, MAX_CV_TEXT_CHARS } from '@job-seeker/contracts';
+import { MAX_CV_BYTES, MAX_CV_TEXT_CHARS } from '@job-crawler/contracts';
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { extractText, tidy } from './extract';

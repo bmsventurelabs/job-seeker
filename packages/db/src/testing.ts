@@ -6,7 +6,7 @@ import pg from 'pg';
 import { runMigrations } from './migrate';
 
 export const TEST_DATABASE_URL =
-  process.env.TEST_DATABASE_URL ?? 'postgres://jobseeker:jobseeker@localhost:54330/jobseeker';
+  process.env.TEST_DATABASE_URL ?? 'postgres://jobcrawler:jobcrawler@localhost:54330/jobcrawler';
 
 /** True when the test Postgres answers; throws instead when REQUIRE_SERVICES=1. */
 export async function postgresAvailable(url = TEST_DATABASE_URL): Promise<boolean> {
@@ -28,9 +28,9 @@ export interface TestDatabase {
   drop(): Promise<void>;
 }
 
-/** Creates `jobseeker_test_<random>` next to the database in `adminUrl` and applies the migrations. */
+/** Creates `jobcrawler_test_<random>` next to the database in `adminUrl` and applies the migrations. */
 export async function createTestDatabase(adminUrl = TEST_DATABASE_URL): Promise<TestDatabase> {
-  const name = `jobseeker_test_${randomBytes(6).toString('hex')}`;
+  const name = `jobcrawler_test_${randomBytes(6).toString('hex')}`;
   const admin = new pg.Client({ connectionString: adminUrl });
   await admin.connect();
   try {

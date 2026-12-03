@@ -4,7 +4,7 @@
 // Runs first: jobs.spec.ts ends by deleting the seeded profile.
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { addDays, southAfricanDay } from '@job-seeker/core';
+import { addDays, southAfricanDay } from '@job-crawler/core';
 import { type BrowserContext, chromium, expect, type Page, test } from '@playwright/test';
 import { DEV_EXTENSION_ID } from '../playwright.config';
 

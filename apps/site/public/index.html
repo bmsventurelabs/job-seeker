@@ -3,9 +3,101 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Job Seeker</title>
+    <title>Job Crawler</title>
+    <meta
+      name="description"
+      content="Find jobs in South Africa that fit your CV, fill in applications faster, and track them. You always press Submit."
+    />
+    <link rel="canonical" href="https://jobcrawler.online/" />
+    <link rel="icon" href="/icon.png" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --ink: #15171c;
+        --muted: #5b5f68;
+        --line: #e3e3de;
+        --page: #f6f6f3;
+        --accent: #1f4fd8;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --ink: #ecedf0;
+          --muted: #a3a7b0;
+          --line: #33363d;
+          --page: #15171c;
+          --accent: #8ea8ff;
+        }
+      }
+      body {
+        margin: 0;
+        background: var(--page);
+        color: var(--ink);
+        font: 16px/1.6 system-ui, -apple-system, 'Segoe UI', sans-serif;
+      }
+      main {
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 48px 16px 64px;
+      }
+      h1 {
+        font-size: 34px;
+        line-height: 1.2;
+        margin: 16px 0 8px;
+      }
+      li {
+        margin: 8px 0;
+      }
+      ul {
+        padding-left: 20px;
+      }
+      a {
+        color: var(--accent);
+      }
+      footer {
+        margin-top: 40px;
+        padding-top: 16px;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 15px;
+      }
+    </style>
   </head>
   <body>
-    <h1>Job Seeker</h1>
+    <main>
+      <img src="/icon.png" width="64" height="64" alt="" />
+      <h1>Job Crawler</h1>
+      <p>
+        A Chrome extension that finds jobs in South Africa, ranks them against your CV, and helps you apply. You always
+        press Submit.
+      </p>
+      <ul>
+        <li>
+          <strong>Jobs that fit you:</strong> every morning Job Crawler searches job boards and company career pages, and
+          scores each job against your profile, with the reasons it fits and what’s missing.
+        </li>
+        <li>
+          <strong>Autofill:</strong> on a job’s application form, press Autofill and Job Crawler fills in your details,
+          attaches your CV and drafts answers to the questions. You check everything and press Submit yourself.
+        </li>
+        <li>
+          <strong>Cover letters:</strong> a draft for each job, written from your CV and the job description, for you to
+          edit.
+        </li>
+        <li>
+          <strong>Tracker:</strong> every application in one place, with reminders to follow up and a draft follow-up
+          email.
+        </li>
+      </ul>
+      <p>
+        Free: 1 profile, 5 autofills and 3 cover letters a day. Unlimited: R39 a month through PayFast. Cancel any time.
+      </p>
+      <p>
+        You sign in with Google. Your data is stored in South Africa, with 30-day backup copies in the EU, and you can
+        delete all of it in Settings.
+      </p>
+      <footer>
+        Wathu Group · <a href="/privacy">Privacy policy</a> · <a href="mailto:nthuseni@bmslab.co.za">Contact</a>
+      </footer>
+    </main>
   </body>
 </html>

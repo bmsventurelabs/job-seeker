@@ -1,9 +1,9 @@
 // Jobs from web search: Tavily finds pages, the web-job-reader agent picks out the job adverts among them and reads their
 // details. A page already held is only marked as still listed, so each page is read by Claude once.
 import { createHash } from 'node:crypto';
-import type { NewJob } from '@job-seeker/contracts';
-import { type Db, schema } from '@job-seeker/db';
-import { PRIVATE_ROUTING, WEB_JOB_READER_INSTRUCTIONS, webJobReaderPrompt } from '@job-seeker/llm';
+import type { NewJob } from '@job-crawler/contracts';
+import { type Db, schema } from '@job-crawler/db';
+import { PRIVATE_ROUTING, WEB_JOB_READER_INSTRUCTIONS, webJobReaderPrompt } from '@job-crawler/llm';
 import { Agent } from '@mastra/core/agent';
 import type { MastraModelConfig } from '@mastra/core/llm';
 import { and, eq, inArray, sql } from 'drizzle-orm';

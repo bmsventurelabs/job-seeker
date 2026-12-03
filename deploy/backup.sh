@@ -1,34 +1,34 @@
 #!/usr/bin/env bash
-# Nightly backup (jobseeker-backup.timer): a pg_dump kept 7 days on the data volume and, when OFFSITE_* is set in
-# /etc/jobseeker/jobseeker.env, 30 days in the off-site bucket. The CV bucket is copied off-site too, because CVs
+# Nightly backup (jobcrawler-backup.timer): a pg_dump kept 7 days on the data volume and, when OFFSITE_* is set in
+# /etc/jobcrawler/jobcrawler.env, 30 days in the off-site bucket. The CV bucket is copied off-site too, because CVs
 # can't be rebuilt. xneelo makes no backups.
 #
-#   sudo /srv/jobseeker/deploy/backup.sh
+#   sudo /srv/jobcrawler/deploy/backup.sh
 #
 # Restore: deploy/README.md, "Restore".
 set -euo pipefail
 
-env_file=/etc/jobseeker/jobseeker.env
-app_env=/etc/jobseeker/app.env
-compose() { docker compose --env-file "$env_file" -f /srv/jobseeker/deploy/compose.yml "$@"; }
+env_file=/etc/jobcrawler/jobcrawler.env
+app_env=/etc/jobcrawler/app.env
+compose() { docker compose --env-file "$env_file" -f /srv/jobcrawler/deploy/compose.yml "$@"; }
 setting() { sed -n "s/^$1=//p" "$env_file"; }
 app_setting() { sed -n "s/^$1=//p" "$app_env"; }
 
 dir="$(setting DATA_DIR)"
 dir="${dir:-/mnt/data}/backups"
 mkdir -p "$dir"
-name="jobseeker-$(date +%Y-%m-%d-%H%M).dump"
+name="jobcrawler-$(date +%Y-%m-%d-%H%M).dump"
 
-compose exec -T postgres pg_dump -U jobseeker -d jobseeker -Fc >"$dir/$name.part"
+compose exec -T postgres pg_dump -U jobcrawler -d jobcrawler -Fc >"$dir/$name.part"
 mv "$dir/$name.part" "$dir/$name"
-find "$dir" -name 'jobseeker-*.dump' -mtime +7 -delete
+find "$dir" -name 'jobcrawler-*.dump' -mtime +7 -delete
 echo "backup: $dir/$name ($(du -h "$dir/$name" | cut -f1))"
 
 if [ -n "$(setting OFFSITE_BUCKET)" ]; then
   # rclone in a container on the compose network, configured from the environment: the remotes are called
   # "offsite" and "garage".
   offsite() {
-    docker run --rm --network jobseeker_default -v "$dir:/backups:ro" \
+    docker run --rm --network jobcrawler_default -v "$dir:/backups:ro" \
       -e RCLONE_CONFIG_OFFSITE_TYPE=s3 \
       -e RCLONE_CONFIG_OFFSITE_PROVIDER=Other \
       -e RCLONE_CONFIG_OFFSITE_ENDPOINT="$(setting OFFSITE_ENDPOINT)" \

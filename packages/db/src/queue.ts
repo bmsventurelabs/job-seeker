@@ -1,4 +1,4 @@
-import { type JobData, type JobName, Jobs } from '@job-seeker/contracts';
+import { type JobData, type JobName, Jobs } from '@job-crawler/contracts';
 import { PgBoss, type QueueOptions as BossQueueOptions } from 'pg-boss';
 
 // pg-boss keeps the job queue in Postgres (its own `pgboss` schema, created and migrated by start()).

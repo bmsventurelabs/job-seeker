@@ -23,7 +23,7 @@ import {
   Profile,
   ProfileList,
   TokenResponse,
-} from '@job-seeker/contracts';
+} from '@job-crawler/contracts';
 import { z } from 'zod';
 import type { ApplicationRef, ErrorCode, Inputs, JobRef, ProfileRef } from './messages';
 import { makePkce } from './pkce';
@@ -82,7 +82,7 @@ export function createSession({ apiUrl, extensionId, storage, launchWebAuthFlow,
     try {
       return await http(`${apiUrl}${path}`, init);
     } catch {
-      throw new SessionError('unreachable', 'Job Seeker can’t be reached. Check your connection and try again.');
+      throw new SessionError('unreachable', 'Job Crawler can’t be reached. Check your connection and try again.');
     }
   }
 

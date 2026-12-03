@@ -1,7 +1,7 @@
 // Greenhouse's job board form (job-boards.greenhouse.io, and its embed): text inputs with ids, react-select dropdowns
 // whose options exist only while open, file uploads behind an "Attach" button, and the voluntary self-identification
 // survey in its own section.
-import { isDemographic, keyFromLabel, type ProfileKey } from '@job-seeker/core';
+import { isDemographic, keyFromLabel, type ProfileKey } from '@job-crawler/core';
 import {
   byId,
   byName,

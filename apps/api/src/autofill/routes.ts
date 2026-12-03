@@ -1,5 +1,5 @@
-import { AutofillAnswerRequest, ProfileId, StartAutofillRequest } from '@job-seeker/contracts';
-import { type Db, schema } from '@job-seeker/db';
+import { AutofillAnswerRequest, ProfileId, StartAutofillRequest } from '@job-crawler/contracts';
+import { type Db, schema } from '@job-crawler/db';
 import { and, eq } from 'drizzle-orm';
 import { Router } from 'express';
 import { z } from 'zod';

@@ -1,6 +1,6 @@
-import { createDatabase, type Database, schema } from '@job-seeker/db';
-import { createTestDatabase, postgresAvailable, type TestDatabase } from '@job-seeker/db/testing';
-import { mastraModel } from '@job-seeker/llm';
+import { createDatabase, type Database, schema } from '@job-crawler/db';
+import { createTestDatabase, postgresAvailable, type TestDatabase } from '@job-crawler/db/testing';
+import { mastraModel } from '@job-crawler/llm';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { ConsentRequest, type HealthResponse, type MeResponse, PRIVACY_POLICY_VERSION } from '@job-seeker/contracts';
-import { schema } from '@job-seeker/db';
+import { ConsentRequest, type HealthResponse, type MeResponse, PRIVACY_POLICY_VERSION } from '@job-crawler/contracts';
+import { schema } from '@job-crawler/db';
 import { eq } from 'drizzle-orm';
 import express from 'express';
 import helmet from 'helmet';

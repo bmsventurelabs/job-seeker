@@ -1,4 +1,4 @@
-import { CORE_FIELDS, EMPTY_PROFILE_DATA, type ProfileData } from '@job-seeker/contracts';
+import { CORE_FIELDS, EMPTY_PROFILE_DATA, type ProfileData } from '@job-crawler/contracts';
 import { describe, expect, it } from 'vitest';
 import { missingFields, profileText } from './profile';
 

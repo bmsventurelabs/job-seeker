@@ -1,6 +1,6 @@
-import { Email, ExchangeRequest, GoogleStartQuery, LogoutRequest, RefreshRequest } from '@job-seeker/contracts';
-import type { TokenResponse } from '@job-seeker/contracts';
-import type { Db } from '@job-seeker/db';
+import { Email, ExchangeRequest, GoogleStartQuery, LogoutRequest, RefreshRequest } from '@job-crawler/contracts';
+import type { TokenResponse } from '@job-crawler/contracts';
+import type { Db } from '@job-crawler/db';
 import { type Response, Router } from 'express';
 import { jwtVerify, SignJWT } from 'jose';
 import { z } from 'zod';
@@ -26,7 +26,7 @@ export interface AuthDeps {
   now?: () => Date;
 }
 
-const GOOGLE_COOKIE = 'jobseeker_google';
+const GOOGLE_COOKIE = 'jobcrawler_google';
 const GOOGLE_COOKIE_PATH = '/auth/google';
 const GOOGLE_STATE_SECONDS = 600;
 const GoogleState = z.object({ state: z.string(), verifier: z.string(), challenge: z.string(), extension: z.string() });
@@ -93,7 +93,7 @@ export function authRoutes(deps: AuthDeps) {
       return sendPage(
         res,
         400,
-        problemPage('Sign-in failed', 'This sign-in has expired. Go back to Job Seeker and try again.'),
+        problemPage('Sign-in failed', 'This sign-in has expired. Go back to Job Crawler and try again.'),
       );
     }
     // Cancelled on Google's page: tell the extension so it stops waiting.

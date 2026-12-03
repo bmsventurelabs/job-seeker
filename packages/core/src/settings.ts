@@ -1,4 +1,4 @@
-import type { JobSource, SettingsSources } from '@job-seeker/contracts';
+import type { JobSource, SettingsSources } from '@job-crawler/contracts';
 
 /** The job sources a person's switches leave on. */
 export function sourcesFor(sources: SettingsSources): JobSource[] {

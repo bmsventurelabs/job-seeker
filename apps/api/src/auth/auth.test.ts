@@ -1,7 +1,7 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { createDatabase, type Database, deleteSpentAuth, ping } from '@job-seeker/db';
-import { createTestDatabase, postgresAvailable, type TestDatabase } from '@job-seeker/db/testing';
+import { createDatabase, type Database, deleteSpentAuth, ping } from '@job-crawler/db';
+import { createTestDatabase, postgresAvailable, type TestDatabase } from '@job-crawler/db/testing';
 import { pino } from 'pino';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../app';
@@ -9,7 +9,7 @@ import { createMastra } from '../mastra';
 import { mastraRoutes } from '../mastra/routes';
 import { pkceChallenge } from './crypto';
 import type { GoogleAuth, GoogleIdentity } from './google';
-import { ErrorResponse, PRIVACY_POLICY_VERSION } from '@job-seeker/contracts';
+import { ErrorResponse, PRIVACY_POLICY_VERSION } from '@job-crawler/contracts';
 
 const available = await postgresAvailable();
 const EXTENSION = 'a'.repeat(32);

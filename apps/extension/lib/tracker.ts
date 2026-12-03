@@ -1,6 +1,6 @@
 // What the tracker screen shows of the person's applications: the counts, the follow-ups due and the export.
-import type { Application, ApplicationStatus } from '@job-seeker/contracts';
-import { daysBetween } from '@job-seeker/core';
+import type { Application, ApplicationStatus } from '@job-crawler/contracts';
+import { daysBetween } from '@job-crawler/core';
 
 export const STATUS_LABELS: Record<ApplicationStatus, string> = {
   applied: 'Applied',

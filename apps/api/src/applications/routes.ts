@@ -1,14 +1,14 @@
-import type { Application, ApplicationList, FollowUpEmail } from '@job-seeker/contracts';
+import type { Application, ApplicationList, FollowUpEmail } from '@job-crawler/contracts';
 import {
   ApplicationId,
   ApplicationUpdate,
   type CoverLetter,
   FOLLOW_UP_AFTER_DAYS,
   NewApplication,
-} from '@job-seeker/contracts';
-import { addDays, southAfricanDay } from '@job-seeker/core';
-import { type Db, schema } from '@job-seeker/db';
-import type { Storage } from '@job-seeker/storage';
+} from '@job-crawler/contracts';
+import { addDays, southAfricanDay } from '@job-crawler/core';
+import { type Db, schema } from '@job-crawler/db';
+import type { Storage } from '@job-crawler/storage';
 import { and, desc, eq } from 'drizzle-orm';
 import { type Request, Router } from 'express';
 import { coverLetterKey } from '../cover-letters/routes';

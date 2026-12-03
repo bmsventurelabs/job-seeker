@@ -8,8 +8,8 @@ import {
   type FormField,
   PASTED_CV_FILE_NAME,
   type Profile,
-} from '@job-seeker/contracts';
-import { cleanLabel, profileValue } from '@job-seeker/core';
+} from '@job-crawler/contracts';
+import { cleanLabel, profileValue } from '@job-crawler/core';
 import type { FileValue, FillReport, FillValue, PageField, PageRequest, PageScan } from './page';
 
 // filled: from the profile, a saved answer or the person. ai: the form-filler's draft, to review.
@@ -87,7 +87,7 @@ export function createAutofill(deps: AutofillDeps) {
     const fresh = step.answers.filter((a) => rows.get(a.fieldId)?.status === 'needs_you');
     const report = fresh.length
       ? await deps.ask<FillReport | null>(view.tabId, view.frameId, {
-          type: 'jobseeker.fill',
+          type: 'jobcrawler.fill',
           values: fresh.map(({ fieldId, value }): FillValue => ({ fieldId, value })),
           files: [],
         })
@@ -111,7 +111,7 @@ export function createAutofill(deps: AutofillDeps) {
       const scans = await Promise.all(
         frames.map((frameId) =>
           deps
-            .ask<PageScan | null>(tabId, frameId, { type: 'jobseeker.scan' })
+            .ask<PageScan | null>(tabId, frameId, { type: 'jobcrawler.scan' })
             .then((scan) => ({ frameId, scan }))
             .catch(() => ({ frameId, scan: null })),
         ),
@@ -180,7 +180,7 @@ export function createAutofill(deps: AutofillDeps) {
       const report =
         values.length || cv
           ? ((await deps.ask<FillReport | null>(tabId, frameId, {
-              type: 'jobseeker.fill',
+              type: 'jobcrawler.fill',
               values,
               files: cv ? [cv] : [],
             })) ?? {})
@@ -221,7 +221,7 @@ export function createAutofill(deps: AutofillDeps) {
       const file = { name: `${name ? `${name} ` : ''}Cover letter.txt`, base64: textToBase64(text) };
       const report =
         (await deps.ask<FillReport | null>(view.tabId, view.frameId, {
-          type: 'jobseeker.fill',
+          type: 'jobcrawler.fill',
           values: targets.filter((row) => row.cover === 'text').map((row) => ({ fieldId: row.fieldId, value: text })),
           files: targets.filter((row) => row.cover === 'file').map((row) => ({ fieldId: row.fieldId, ...file })),
         })) ?? {};

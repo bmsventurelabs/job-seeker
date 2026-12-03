@@ -1,4 +1,4 @@
-// `pnpm --filter @job-seeker/db migrate`: applies pending migrations to DATABASE_URL.
+// `pnpm --filter @job-crawler/db migrate`: applies pending migrations to DATABASE_URL.
 import { runMigrations } from './migrate';
 
 const url = process.env.DATABASE_URL;

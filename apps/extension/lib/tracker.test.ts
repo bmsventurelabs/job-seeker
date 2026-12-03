@@ -1,4 +1,4 @@
-import type { Application } from '@job-seeker/contracts';
+import type { Application } from '@job-crawler/contracts';
 import { describe, expect, it } from 'vitest';
 import { counts, due, dueLine, shortDay, toCsv } from './tracker';
 

@@ -1,5 +1,5 @@
 {
-  "name": "@job-seeker/storage",
+  "name": "@job-crawler/storage",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -17,7 +17,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@job-seeker/config": "workspace:*",
+    "@job-crawler/config": "workspace:*",
     "@types/node": "catalog:",
     "eslint": "catalog:",
     "typescript": "catalog:",

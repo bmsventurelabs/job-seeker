@@ -1,4 +1,4 @@
-inter-latin.woff2 and space-grotesk-latin.woff2 are the Latin files Google Fonts serves for these families, unchanged, taken from docs/Job Seeker Extension UI.html. They ship with the extension, so the panel never calls Google.
+inter-latin.woff2 and space-grotesk-latin.woff2 are the Latin files Google Fonts serves for these families, unchanged, taken from docs/Job Crawler Extension UI.html. They ship with the extension, so the panel never calls Google.
 
 Inter
 

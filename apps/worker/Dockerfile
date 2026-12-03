@@ -4,19 +4,19 @@ ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
 RUN corepack enable
 WORKDIR /repo
 
-# Only the packages @job-seeker/worker depends on, with their part of the lockfile.
+# Only the packages @job-crawler/worker depends on, with their part of the lockfile.
 FROM base AS prune
 COPY . .
-RUN npx -y turbo@2.11.8 prune @job-seeker/worker --docker
+RUN npx -y turbo@2.11.8 prune @job-crawler/worker --docker
 
 FROM base AS build
 COPY --from=prune /repo/out/json/ .
 RUN pnpm install --frozen-lockfile
 COPY --from=prune /repo/out/full/ .
-RUN pnpm turbo run build --filter=@job-seeker/worker
+RUN pnpm turbo run build --filter=@job-crawler/worker
 # Production npm dependencies only. Workspace packages are bundled into dist/ (and are devDependencies),
 # so the classic deploy is enough; pnpm 10's default needs inject-workspace-packages.
-RUN pnpm --filter=@job-seeker/worker deploy --prod --legacy /deploy
+RUN pnpm --filter=@job-crawler/worker deploy --prod --legacy /deploy
 
 FROM node:24-slim
 # tini as PID 1 forwards signals to node. Node as PID 1 ignores SIGTERM until it has a handler, and its

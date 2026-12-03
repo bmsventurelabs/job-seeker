@@ -1,9 +1,9 @@
-import { EMPTY_PROFILE_DATA, type NewJob, type ProfileData } from '@job-seeker/contracts';
-import { dedupeKey } from '@job-seeker/core';
-import { createDatabase, type Database, saveSettings, schema, startQueue } from '@job-seeker/db';
-import { createTestDatabase, postgresAvailable, type TestDatabase } from '@job-seeker/db/testing';
-import type { Embedder } from '@job-seeker/embeddings';
-import { mastraModel } from '@job-seeker/llm';
+import { EMPTY_PROFILE_DATA, type NewJob, type ProfileData } from '@job-crawler/contracts';
+import { dedupeKey } from '@job-crawler/core';
+import { createDatabase, type Database, saveSettings, schema, startQueue } from '@job-crawler/db';
+import { createTestDatabase, postgresAvailable, type TestDatabase } from '@job-crawler/db/testing';
+import type { Embedder } from '@job-crawler/embeddings';
+import { mastraModel } from '@job-crawler/llm';
 import { createMockModel } from '@mastra/core/test-utils/llm-mock';
 import { asc, eq } from 'drizzle-orm';
 import pg from 'pg';

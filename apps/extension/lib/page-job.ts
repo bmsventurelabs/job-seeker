@@ -1,6 +1,6 @@
 // "Pages I visit": the job on the person's tab. Most job pages describe themselves for search engines with a schema.org
 // JobPosting in JSON-LD, which is the best source; otherwise the heading and the main text stand in.
-import { MAX_PAGE_JOB_CHARS, type PageJobRequest } from '@job-seeker/contracts';
+import { MAX_PAGE_JOB_CHARS, type PageJobRequest } from '@job-crawler/contracts';
 
 /** What the injected reader brings back from the page. Plain data: the reader runs in the page, without imports. */
 export interface RawPage {

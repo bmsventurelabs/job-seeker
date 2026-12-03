@@ -1,15 +1,15 @@
 # Local services for development: `pnpm services:up` / `pnpm services:down`.
 # Ports are moved off the defaults so they don't clash with a Postgres or MinIO already on this machine.
-name: job-seeker
+name: job-crawler
 
 services:
   postgres:
     # Postgres + pgvector, the same image as production's (deploy/compose.yml).
     image: pgvector/pgvector:0.8.7-pg18-trixie
     environment:
-      POSTGRES_USER: jobseeker
-      POSTGRES_PASSWORD: jobseeker
-      POSTGRES_DB: jobseeker
+      POSTGRES_USER: jobcrawler
+      POSTGRES_PASSWORD: jobcrawler
+      POSTGRES_DB: jobcrawler
     ports:
       - '54330:5432'
     volumes:
@@ -17,7 +17,7 @@ services:
       - postgres-data:/var/lib/postgresql
     healthcheck:
       # Over TCP: during first-run setup Postgres listens only on its socket, then restarts.
-      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U jobseeker -d jobseeker']
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U jobcrawler -d jobcrawler']
       interval: 2s
       timeout: 3s
       retries: 30
@@ -27,8 +27,8 @@ services:
     image: cgr.dev/chainguard/minio:latest
     command: ['server', '/data', '--console-address', ':9001']
     environment:
-      MINIO_ROOT_USER: jobseeker
-      MINIO_ROOT_PASSWORD: jobseeker-dev-secret
+      MINIO_ROOT_USER: jobcrawler
+      MINIO_ROOT_PASSWORD: jobcrawler-dev-secret
     ports:
       - '59010:9000' # S3 API
       - '59011:9001' # web console

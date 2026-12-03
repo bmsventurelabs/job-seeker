@@ -1,7 +1,7 @@
 // The profile jobs: reading a CV into a profile, and embedding a saved profile for matching.
-import { profileText } from '@job-seeker/core';
-import { type Db, type JobInfo, schema } from '@job-seeker/db';
-import type { Embedder } from '@job-seeker/embeddings';
+import { profileText } from '@job-crawler/core';
+import { type Db, type JobInfo, schema } from '@job-crawler/db';
+import type { Embedder } from '@job-crawler/embeddings';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Logger } from 'pino';
 import { CvError } from './cv/extract';

@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
-# Deploys the newest main to this server. jobseeker-deploy.timer runs it every minute; it does nothing unless
+# Deploys the newest main to this server. jobcrawler-deploy.timer runs it every minute; it does nothing unless
 # origin/main moved. Build, then migrations, then the swap: a failed build or migration leaves the running
 # containers alone, and that commit isn't tried again until a newer one lands (or --force).
 #
-#   sudo /srv/jobseeker/deploy/deploy.sh             # deploy origin/main if it's new
-#   sudo /srv/jobseeker/deploy/deploy.sh --force     # rebuild and redeploy it anyway
-#   sudo /srv/jobseeker/deploy/deploy.sh --rollback  # back to the previous deployed commit (no build, no migrations)
+#   sudo /srv/jobcrawler/deploy/deploy.sh             # deploy origin/main if it's new
+#   sudo /srv/jobcrawler/deploy/deploy.sh --force     # rebuild and redeploy it anyway
+#   sudo /srv/jobcrawler/deploy/deploy.sh --rollback  # back to the previous deployed commit (no build, no migrations)
 #
-# Runs as root (it reads /etc/jobseeker); git runs as the repo's owner, whose deploy key reads the repo.
+# Runs as root (it reads /etc/jobcrawler); git runs as the repo's owner, whose deploy key reads the repo.
 # Everything is inside main(), so bash has read the whole file before git checkout replaces it.
 set -euo pipefail
 
 main() {
-  local repo=/srv/jobseeker state=/var/lib/jobseeker env_file=/etc/jobseeker/jobseeker.env
+  local repo=/srv/jobcrawler state=/var/lib/jobcrawler env_file=/etc/jobcrawler/jobcrawler.env
   local owner
   owner=$(stat -c %U "$repo")
   mkdir -p "$state"
 
-  exec 9>/run/jobseeker-deploy.lock
+  exec 9>/run/jobcrawler-deploy.lock
   flock -n 9 || exit 0
 
   as_owner() { runuser -u "$owner" -- "$@"; }
@@ -88,7 +88,7 @@ deploy_commit() {
 prune_images() {
   local keep image
   keep=$(tail -n 3 "$state/history" | sort -u)
-  for image in $(docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -E '^jobseeker-(api|worker|site):'); do
+  for image in $(docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -E '^jobcrawler-(api|worker|site):'); do
     grep -qx "${image##*:}" <<<"$keep" || docker image rm "$image" >/dev/null || true
   done
   docker image prune -f >/dev/null

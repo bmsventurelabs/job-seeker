@@ -1,4 +1,4 @@
-import type { JobDetail, JobFeedbackAction } from '@job-seeker/contracts';
+import type { JobDetail, JobFeedbackAction } from '@job-crawler/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { browser } from 'wxt/browser';
 import { ask } from '@/lib/ask';
@@ -64,7 +64,7 @@ export function JobDetailScreen({ profileId, jobId, onBack, onSignedOut }: JobDe
       .catch(() => false);
     const tab = await browser.tabs.create({ url: applyUrl });
     if (allowed && tab.id !== undefined) setApplyTab(tab.id);
-    else setError('Job Seeker can only fill the form once you allow it on that site.');
+    else setError('Job Crawler can only fill the form once you allow it on that site.');
   }
 
   const saved = job?.feedback === 'saved';

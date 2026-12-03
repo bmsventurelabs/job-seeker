@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-// The settings screen from docs/Job Seeker Extension UI.html: which sources fill the jobs list, when jobs are searched
+// The settings screen from docs/Job Crawler Extension UI.html: which sources fill the jobs list, when jobs are searched
 // and ranked, when to send a notification, and how old a job may be.
 
 /** The mockup's four switches, and web search. Company career boards are Greenhouse, Lever and Ashby. */

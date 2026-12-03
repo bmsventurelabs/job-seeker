@@ -1,8 +1,8 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { AutofillStep, EMPTY_PROFILE_DATA, ErrorResponse, type FormField } from '@job-seeker/contracts';
-import { createDatabase, type Database, ping, schema } from '@job-seeker/db';
-import { createTestDatabase, postgresAvailable, type TestDatabase } from '@job-seeker/db/testing';
+import { AutofillStep, EMPTY_PROFILE_DATA, ErrorResponse, type FormField } from '@job-crawler/contracts';
+import { createDatabase, type Database, ping, schema } from '@job-crawler/db';
+import { createTestDatabase, postgresAvailable, type TestDatabase } from '@job-crawler/db/testing';
 import { createMockModel } from '@mastra/core/test-utils/llm-mock';
 import { eq } from 'drizzle-orm';
 import { pino } from 'pino';

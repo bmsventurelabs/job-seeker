@@ -1,14 +1,14 @@
 // Tries the real pipeline on a CV, for the plan's Phase 2 test ("your own top 10 look right to you"), while there are no
 // screens yet. Fetches jobs into the database in DATABASE_URL, ranks them for the CV, and prints the top 10. The person
 // is a throwaway user, deleted at the end; the jobs stay, as they are shared. Not part of the build.
-//   pnpm --filter @job-seeker/worker try-jobs /path/to/cv.pdf
+//   pnpm --filter @job-crawler/worker try-jobs /path/to/cv.pdf
 // Add --no-fetch to rank against the jobs already there.
 import { readFile } from 'node:fs/promises';
 import { basename, resolve } from 'node:path';
-import { missingFields } from '@job-seeker/core';
-import { createDatabase, schema } from '@job-seeker/db';
-import { createEmbedder } from '@job-seeker/embeddings';
-import { mastraModel } from '@job-seeker/llm';
+import { missingFields } from '@job-crawler/core';
+import { createDatabase, schema } from '@job-crawler/db';
+import { createEmbedder } from '@job-crawler/embeddings';
+import { mastraModel } from '@job-crawler/llm';
 import { Mastra } from '@mastra/core/mastra';
 import { desc, eq } from 'drizzle-orm';
 import { pino } from 'pino';

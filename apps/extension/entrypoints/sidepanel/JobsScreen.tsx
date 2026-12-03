@@ -1,4 +1,4 @@
-import { JOB_LIST_FILTERS, type JobList, type JobSummary, type Profile, type Settings } from '@job-seeker/contracts';
+import { JOB_LIST_FILTERS, type JobList, type JobSummary, type Profile, type Settings } from '@job-crawler/contracts';
 import { type MouseEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { browser } from 'wxt/browser';
 import { ask } from '@/lib/ask';
@@ -136,7 +136,7 @@ export function JobsScreen({ profile, footer, onSignedOut }: JobsScreenProps) {
     try {
       const [tab] = await browser.tabs.query({ active: true, lastFocusedWindow: true });
       if (!(await browser.permissions.contains(ANY_SITE)) && !(await browser.permissions.request(ANY_SITE))) {
-        setNote('Job Seeker can only save jobs from your tabs once you allow it to read them.');
+        setNote('Job Crawler can only save jobs from your tabs once you allow it to read them.');
         return;
       }
       if (tab?.id === undefined || !tab.url || !/^https?:/.test(tab.url)) {
@@ -148,7 +148,7 @@ export function JobsScreen({ profile, footer, onSignedOut }: JobsScreenProps) {
         .catch(() => []);
       const job = result?.result ? pageJob(result.result as RawPage) : null;
       if (!job) {
-        setNote('There’s no job ad on that page that Job Seeker can read.');
+        setNote('There’s no job ad on that page that Job Crawler can read.');
         return;
       }
       const reply = await ask('jobs.fromPage', { profileId: profile.id, job });

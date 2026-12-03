@@ -8,7 +8,7 @@ export default defineConfig({
   timeout: 60_000,
   workers: 1,
   webServer: {
-    command: 'pnpm --filter @job-seeker/api exec tsx src/e2e-server.ts',
+    command: 'pnpm --filter @job-crawler/api exec tsx src/e2e-server.ts',
     url: `http://localhost:${E2E_PORT}/healthz`,
     env: { PORT: String(E2E_PORT), EXTENSION_IDS: DEV_EXTENSION_ID },
     reuseExistingServer: false,

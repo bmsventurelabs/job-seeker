@@ -1,6 +1,6 @@
 {
-  "name": "@job-seeker/extension",
-  "version": "0.0.0",
+  "name": "@job-crawler/extension",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,7 +11,7 @@
     "typecheck": "wxt prepare && tsc -p .",
     "test": "vitest run",
     "e2e": "E2E=1 WXT_API_URL=http://localhost:3199 wxt build --mode development && playwright test",
-    "build:store": "wxt build"
+    "build:store": "WXT_API_URL=https://api.jobcrawler.online WXT_SITE_URL=https://jobcrawler.online wxt zip"
   },
   "dependencies": {
     "react": "19.3.1",
@@ -19,9 +19,9 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@job-seeker/config": "workspace:*",
-    "@job-seeker/contracts": "workspace:*",
-    "@job-seeker/core": "workspace:*",
+    "@job-crawler/config": "workspace:*",
+    "@job-crawler/contracts": "workspace:*",
+    "@job-crawler/core": "workspace:*",
     "@playwright/test": "1.64.0",
     "@types/node": "catalog:",
     "@types/react": "19.2.14",

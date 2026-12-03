@@ -1,4 +1,4 @@
-import { type Db, schema } from '@job-seeker/db';
+import { type Db, schema } from '@job-crawler/db';
 import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import { hashSecret, randomToken, safeEqual, verifierMatches } from './crypto';
 import { makeRefreshToken, parseRefreshToken } from './tokens';

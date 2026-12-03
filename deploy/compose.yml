@@ -1,18 +1,18 @@
-# Production on one server (xneelo Cloud): everything Job Seeker runs, as containers. deploy.sh builds and starts
+# Production on one server (xneelo Cloud): everything Job Crawler runs, as containers. deploy.sh builds and starts
 # it with the server's settings:
 #
-#   docker compose --env-file /etc/jobseeker/jobseeker.env -f deploy/compose.yml <command>
+#   docker compose --env-file /etc/jobcrawler/jobcrawler.env -f deploy/compose.yml <command>
 #
-# /etc/jobseeker/jobseeker.env fills the ${…} below (hosts, Postgres and Garage secrets, the Cloudflare token);
-# /etc/jobseeker/app.env holds the api's and worker's secrets. Templates: jobseeker.env.example, app.env.example.
+# /etc/jobcrawler/jobcrawler.env fills the ${…} below (hosts, Postgres and Garage secrets, the Cloudflare token);
+# /etc/jobcrawler/app.env holds the api's and worker's secrets. Templates: jobcrawler.env.example, app.env.example.
 # Data lives on the data volume (DATA_DIR, /mnt/data): Postgres, Garage, Caddy's certificates, backups.
-name: jobseeker
+name: jobcrawler
 
 services:
   # TLS for every host and the only container with published ports.
   caddy:
     build: ./caddy
-    image: jobseeker-caddy
+    image: jobcrawler-caddy
     restart: unless-stopped
     ports:
       - '80:80'
@@ -39,11 +39,11 @@ services:
       context: ..
       dockerfile: apps/api/Dockerfile
     # One image per commit, so deploy.sh can go back to the previous one without building.
-    image: jobseeker-api:${GIT_COMMIT_SHA:-dev}
+    image: jobcrawler-api:${GIT_COMMIT_SHA:-dev}
     restart: unless-stopped
     # SIGTERM → SIGKILL: time to finish requests (the api gives up after 25 s).
     stop_grace_period: 30s
-    env_file: ${APP_ENV_FILE:-/etc/jobseeker/app.env}
+    env_file: ${APP_ENV_FILE:-/etc/jobcrawler/app.env}
     environment:
       NODE_ENV: production
       PORT: '3000'
@@ -75,11 +75,11 @@ services:
     build:
       context: ..
       dockerfile: apps/worker/Dockerfile
-    image: jobseeker-worker:${GIT_COMMIT_SHA:-dev}
+    image: jobcrawler-worker:${GIT_COMMIT_SHA:-dev}
     restart: unless-stopped
     # Running jobs get 25 s to finish.
     stop_grace_period: 30s
-    env_file: ${APP_ENV_FILE:-/etc/jobseeker/app.env}
+    env_file: ${APP_ENV_FILE:-/etc/jobcrawler/app.env}
     environment:
       NODE_ENV: production
       PORT: '8080'
@@ -108,7 +108,7 @@ services:
   # The website: apps/site, static files behind nginx.
   site:
     build: ../apps/site
-    image: jobseeker-site:${GIT_COMMIT_SHA:-dev}
+    image: jobcrawler-site:${GIT_COMMIT_SHA:-dev}
     restart: unless-stopped
     environment:
       PORT: '8080'
@@ -124,14 +124,14 @@ services:
     restart: unless-stopped
     shm_size: 128mb
     environment:
-      POSTGRES_USER: jobseeker
+      POSTGRES_USER: jobcrawler
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
-      POSTGRES_DB: jobseeker
+      POSTGRES_DB: jobcrawler
     volumes:
       # Postgres 18 images keep their data in a versioned folder under /var/lib/postgresql.
       - ${DATA_DIR:-/mnt/data}/postgres:/var/lib/postgresql
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U jobseeker -d jobseeker']
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U jobcrawler -d jobcrawler']
       interval: 5s
       timeout: 3s
       retries: 30

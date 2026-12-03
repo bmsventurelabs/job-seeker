@@ -1,5 +1,5 @@
 // The pure rules of job ingestion and ranking.
-import type { ExperienceEntry, JobSource, JobTier, NewJob, ProfileData } from '@job-seeker/contracts';
+import type { ExperienceEntry, JobSource, JobTier, NewJob, ProfileData } from '@job-crawler/contracts';
 import { profileText } from './profile';
 
 // --- Text ---

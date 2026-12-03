@@ -1,4 +1,4 @@
-import type { ErrorResponse } from '@job-seeker/contracts';
+import type { ErrorResponse } from '@job-crawler/contracts';
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { ZodError } from 'zod';
 

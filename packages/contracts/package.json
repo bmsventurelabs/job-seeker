@@ -1,5 +1,5 @@
 {
-  "name": "@job-seeker/contracts",
+  "name": "@job-crawler/contracts",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -15,7 +15,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@job-seeker/config": "workspace:*",
+    "@job-crawler/config": "workspace:*",
     "eslint": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

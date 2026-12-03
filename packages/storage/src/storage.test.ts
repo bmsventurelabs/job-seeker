@@ -14,9 +14,9 @@ describe.skipIf(!reachable)('storage (MinIO)', () => {
   const storage = createStorage({
     S3_ENDPOINT: endpoint,
     S3_REGION: 'auto',
-    S3_BUCKET: 'jobseeker-test',
-    S3_ACCESS_KEY_ID: 'jobseeker',
-    S3_SECRET_ACCESS_KEY: 'jobseeker-dev-secret',
+    S3_BUCKET: 'jobcrawler-test',
+    S3_ACCESS_KEY_ID: 'jobcrawler',
+    S3_SECRET_ACCESS_KEY: 'jobcrawler-dev-secret',
     S3_FORCE_PATH_STYLE: true,
   });
 
@@ -55,7 +55,7 @@ describe('allowBrowserAccess', () => {
       const storage = createStorage({
         S3_ENDPOINT: `http://127.0.0.1:${port}`,
         S3_REGION: 'garage',
-        S3_BUCKET: 'jobseeker-files',
+        S3_BUCKET: 'jobcrawler-files',
         S3_ACCESS_KEY_ID: 'key',
         S3_SECRET_ACCESS_KEY: 'secret',
         S3_FORCE_PATH_STYLE: true,
@@ -65,7 +65,7 @@ describe('allowBrowserAccess', () => {
       server.close();
     }
     expect(seen.method).toBe('PUT');
-    expect(seen.url).toBe('/jobseeker-files/?cors=');
+    expect(seen.url).toBe('/jobcrawler-files/?cors=');
     const rules = seen.body.match(/<CORSRule>/g) ?? [];
     expect(rules).toHaveLength(1);
     expect(seen.body).toContain('<AllowedOrigin>chrome-extension://abc</AllowedOrigin>');

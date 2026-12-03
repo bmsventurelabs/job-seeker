@@ -1,8 +1,8 @@
 import type { Server } from 'node:http';
-import { createDatabase, type Database, ping, type Queue, startQueue } from '@job-seeker/db';
-import { mastraModel } from '@job-seeker/llm';
-import { flushSentry, sentryLogHooks, startSentry } from '@job-seeker/observability';
-import { createStorage } from '@job-seeker/storage';
+import { createDatabase, type Database, ping, type Queue, startQueue } from '@job-crawler/db';
+import { mastraModel } from '@job-crawler/llm';
+import { flushSentry, sentryLogHooks, startSentry } from '@job-crawler/observability';
+import { createStorage } from '@job-crawler/storage';
 import { pino } from 'pino';
 import { createApp } from './app';
 import { type BillingDeps, subscriptionCanceller } from './billing/routes';

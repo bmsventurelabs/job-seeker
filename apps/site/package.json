@@ -1,5 +1,5 @@
 {
-  "name": "@job-seeker/site",
+  "name": "@job-crawler/site",
   "version": "0.0.0",
   "private": true,
   "description": "Landing page and privacy policy: static files, served by nginx behind Caddy (deploy/)",

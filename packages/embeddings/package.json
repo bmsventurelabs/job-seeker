@@ -1,5 +1,5 @@
 {
-  "name": "@job-seeker/embeddings",
+  "name": "@job-crawler/embeddings",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -13,7 +13,7 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@job-seeker/config": "workspace:*",
+    "@job-crawler/config": "workspace:*",
     "@types/node": "catalog:",
     "eslint": "catalog:",
     "typescript": "catalog:",

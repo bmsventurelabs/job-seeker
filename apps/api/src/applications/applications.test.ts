@@ -7,10 +7,10 @@ import {
   EMPTY_PROFILE_DATA,
   ErrorResponse,
   FollowUpEmail,
-} from '@job-seeker/contracts';
-import { createDatabase, type Database, ping, schema } from '@job-seeker/db';
-import { createTestDatabase, postgresAvailable, type TestDatabase } from '@job-seeker/db/testing';
-import type { Storage } from '@job-seeker/storage';
+} from '@job-crawler/contracts';
+import { createDatabase, type Database, ping, schema } from '@job-crawler/db';
+import { createTestDatabase, postgresAvailable, type TestDatabase } from '@job-crawler/db/testing';
+import type { Storage } from '@job-crawler/storage';
 import { createMockModel } from '@mastra/core/test-utils/llm-mock';
 import { pino } from 'pino';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';

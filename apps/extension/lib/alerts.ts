@@ -1,9 +1,9 @@
 // The hourly check behind the settings screen's "Notify me when a job scores over", and the tracker's follow-up
 // reminders: the only things the extension does without being asked.
-import type { Alerts } from '@job-seeker/contracts';
+import type { Alerts } from '@job-crawler/contracts';
 
-export const NOTIFY_ALARM = 'jobseeker.alerts';
-const KEY = 'jobseeker.alerts';
+export const NOTIFY_ALARM = 'jobcrawler.alerts';
+const KEY = 'jobcrawler.alerts';
 
 interface Stored {
   /** The last check's `checkedAt`: jobs scored since then are new. */

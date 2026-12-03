@@ -25,7 +25,7 @@ const flag = z
 
 /**
  * The S3_* variables. In production: endpoint, region and path style in deploy/compose.yml; bucket and
- * keys in /etc/jobseeker/app.env (printed by deploy/garage-init.sh).
+ * keys in /etc/jobcrawler/app.env (printed by deploy/garage-init.sh).
  */
 export const StorageEnv = z.object({
   S3_ENDPOINT: z.url(),

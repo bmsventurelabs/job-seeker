@@ -1,4 +1,4 @@
-// Sources and settings from docs/Job Seeker Extension UI.html: which sources fill the jobs list, when jobs are searched,
+// Sources and settings from docs/Job Crawler Extension UI.html: which sources fill the jobs list, when jobs are searched,
 // when to notify, how old a job may be, and the account, with Delete my data. Each change is saved as it is made.
 import {
   ALERT_SCORES,
@@ -8,7 +8,7 @@ import {
   type Settings,
   type SettingsSources,
   type SettingsUpdate,
-} from '@job-seeker/contracts';
+} from '@job-crawler/contracts';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { browser } from 'wxt/browser';
 import { ask } from '@/lib/ask';
@@ -87,7 +87,7 @@ export function SettingsScreen({ email, footer, toPlan = false, onSignOut, onSig
   async function toggle(id: keyof SettingsSources, on: boolean) {
     // The click is what lets Chrome ask, so the permission comes before anything else.
     if (id === 'pages' && on && !(await browser.permissions.request(ANY_SITE).catch(() => false))) {
-      setError('Job Seeker can only save jobs from your tabs once you allow it to read them.');
+      setError('Job Crawler can only save jobs from your tabs once you allow it to read them.');
       return;
     }
     await change({ sources: { [id]: on } });

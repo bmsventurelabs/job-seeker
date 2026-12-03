@@ -1,8 +1,8 @@
 // The unlimited plan through PayFast. The panel asks for a checkout; the person pays on PayFast's pages, opened in a
 // tab; PayFast's notifications (ITNs) move the plan on each month, or mark it cancelled.
-import { type Billing, type Checkout, UNLIMITED_PRICE_ZAR } from '@job-seeker/contracts';
-import { southAfricanDay } from '@job-seeker/core';
-import { type Db, isUnlimited, schema, usageToday } from '@job-seeker/db';
+import { type Billing, type Checkout, UNLIMITED_PRICE_ZAR } from '@job-crawler/contracts';
+import { southAfricanDay } from '@job-crawler/core';
+import { type Db, isUnlimited, schema, usageToday } from '@job-crawler/db';
 import { and, desc, eq, isNotNull } from 'drizzle-orm';
 import express, { Router } from 'express';
 import { z } from 'zod';
@@ -52,7 +52,7 @@ function page(title: string, body: string): string {
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escape(title)} · Job Seeker</title>
+<title>${escape(title)} · Job Crawler</title>
 <style>
 :root{color-scheme:light dark}
 body{margin:0;font:16px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;background:#f6f6f3;color:#15171c}
@@ -111,13 +111,13 @@ export function billingPublicRoutes(deps: BillingDeps): Router {
       res
         .status(404)
         .type('html')
-        .send(page('This link has expired', '<p>Start again from Settings in Job Seeker.</p>'));
+        .send(page('This link has expired', '<p>Start again from Settings in Job Crawler.</p>'));
       return;
     }
     const form = checkoutForm(payfast, {
       paymentId: row.id,
       amount: UNLIMITED_PRICE_ZAR,
-      itemName: 'Job Seeker Unlimited',
+      itemName: 'Job Crawler Unlimited',
       returnUrl: `${publicUrl}/billing/done`,
       cancelUrl: `${publicUrl}/billing/cancelled`,
       notifyUrl: `${publicUrl}/billing/payfast/notify`,
@@ -132,9 +132,9 @@ export function billingPublicRoutes(deps: BillingDeps): Router {
     );
     res.type('html').send(
       page(
-        'Job Seeker Unlimited',
+        'Job Crawler Unlimited',
         `<p>R${UNLIMITED_PRICE_ZAR} a month, until you cancel: as many profiles, autofills, cover letters and searches as you need.</p>
-<p>You pay on PayFast. Job Seeker never sees your card.</p>
+<p>You pay on PayFast. Job Crawler never sees your card.</p>
 <form method="post" action="${escape(form.action)}">${inputs}<button type="submit">Continue to PayFast</button></form>`,
       ),
     );

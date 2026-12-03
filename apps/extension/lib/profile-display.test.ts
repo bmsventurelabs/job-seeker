@@ -1,4 +1,4 @@
-import { EMPTY_PROFILE_DATA } from '@job-seeker/contracts';
+import { EMPTY_PROFILE_DATA } from '@job-crawler/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   checkCvFile,

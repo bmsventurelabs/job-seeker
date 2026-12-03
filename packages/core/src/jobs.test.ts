@@ -1,4 +1,4 @@
-import { EMPTY_PROFILE_DATA, type NewJob, type ProfileData } from '@job-seeker/contracts';
+import { EMPTY_PROFILE_DATA, type NewJob, type ProfileData } from '@job-crawler/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   adjustScore,

@@ -1,9 +1,9 @@
 // The cv-parser agent and the parse-cv workflow: extract text → cv-parser → flag missing fields → embed the profile.
-import { CORE_FIELDS, CoreField, ParsedCv } from '@job-seeker/contracts';
-import { missingFields } from '@job-seeker/core';
-import { DAILY_AI_CALLS, type Db, schema, takeAiCall } from '@job-seeker/db';
-import { CV_PARSER_INSTRUCTIONS, cvParserPrompt, PRIVATE_ROUTING } from '@job-seeker/llm';
-import type { Storage } from '@job-seeker/storage';
+import { CORE_FIELDS, CoreField, ParsedCv } from '@job-crawler/contracts';
+import { missingFields } from '@job-crawler/core';
+import { DAILY_AI_CALLS, type Db, schema, takeAiCall } from '@job-crawler/db';
+import { CV_PARSER_INSTRUCTIONS, cvParserPrompt, PRIVATE_ROUTING } from '@job-crawler/llm';
+import type { Storage } from '@job-crawler/storage';
 import { Agent } from '@mastra/core/agent';
 import type { MastraModelConfig } from '@mastra/core/llm';
 import { createStep, createWorkflow } from '@mastra/core/workflows';

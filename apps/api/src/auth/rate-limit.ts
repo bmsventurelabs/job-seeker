@@ -1,4 +1,4 @@
-import type { ErrorResponse } from '@job-seeker/contracts';
+import type { ErrorResponse } from '@job-crawler/contracts';
 import { rateLimit } from 'express-rate-limit';
 
 /** Per-IP limits (req.ip, from Caddy's X-Forwarded-For with trust proxy 1). Counts are kept in memory: one replica. */

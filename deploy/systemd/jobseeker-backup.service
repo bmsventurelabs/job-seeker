@@ -1,9 +1,0 @@
-# Nightly database backup (deploy/backup.sh). Logs: journalctl -u jobseeker-backup
-[Unit]
-Description=Job Seeker: back up the database
-Wants=docker.service
-After=docker.service
-
-[Service]
-Type=oneshot
-ExecStart=/srv/jobseeker/deploy/backup.sh

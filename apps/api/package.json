@@ -1,5 +1,5 @@
 {
-  "name": "@job-seeker/api",
+  "name": "@job-crawler/api",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -31,13 +31,13 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@job-seeker/config": "workspace:*",
-    "@job-seeker/contracts": "workspace:*",
-    "@job-seeker/core": "workspace:*",
-    "@job-seeker/db": "workspace:*",
-    "@job-seeker/llm": "workspace:*",
-    "@job-seeker/observability": "workspace:*",
-    "@job-seeker/storage": "workspace:*",
+    "@job-crawler/config": "workspace:*",
+    "@job-crawler/contracts": "workspace:*",
+    "@job-crawler/core": "workspace:*",
+    "@job-crawler/db": "workspace:*",
+    "@job-crawler/llm": "workspace:*",
+    "@job-crawler/observability": "workspace:*",
+    "@job-crawler/storage": "workspace:*",
     "@types/express": "5.0.6",
     "@types/node": "catalog:",
     "eslint": "catalog:",

@@ -1,7 +1,7 @@
 // What the service worker and the content script say to each other about a job page. The content script reads only
 // form fields and acts only on a request, which the service worker sends only after the person pressed Autofill.
-import type { FormBuilder, FormField } from '@job-seeker/contracts';
-import type { ProfileKey } from '@job-seeker/core';
+import type { FormBuilder, FormField } from '@job-crawler/contracts';
+import type { ProfileKey } from '@job-crawler/core';
 
 /**
  * What to do with a field. profile: the adapter knows which profile value it takes. cv: attach the CV file. cover: the
@@ -36,13 +36,13 @@ export interface PageFile {
 export type FileValue = PageFile & { fieldId: string };
 
 export type PageRequest =
-  | { type: 'jobseeker.scan' }
+  | { type: 'jobcrawler.scan' }
   /** `files` are attached first, in order: an upload can draw the form again, dropping what was typed before it. */
-  | { type: 'jobseeker.fill'; values: FillValue[]; files: FileValue[] };
+  | { type: 'jobcrawler.fill'; values: FillValue[]; files: FileValue[] };
 
 /** From the content script, unasked: the form moved on to another page (Workday's next step), to be scanned. */
 export interface PageChanged {
-  type: 'jobseeker.page-changed';
+  type: 'jobcrawler.page-changed';
 }
 
 /** Per field: whether the value is on the page now. */
