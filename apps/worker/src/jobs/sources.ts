@@ -99,31 +99,29 @@ const fromMs = (ms: number | null | undefined) => (ms ? new Date(ms).toISOString
 
 // --- JSearch ---
 
-const JSearchPage = z.object({
-  data: z
-    .array(
-      z.looseObject({
-        job_id: z.string(),
-        job_title: z.string().nullish(),
-        employer_name: z.string().nullish(),
-        job_description: z.string().nullish(),
-        job_apply_link: z.string().nullish(),
-        job_google_link: z.string().nullish(),
-        job_location: z.string().nullish(),
-        job_city: z.string().nullish(),
-        job_state: z.string().nullish(),
-        job_country: z.string().nullish(),
-        job_is_remote: z.boolean().nullish(),
-        job_min_salary: z.number().nullish(),
-        job_max_salary: z.number().nullish(),
-        job_salary_currency: z.string().nullish(),
-        job_salary_period: z.string().nullish(),
-        job_posted_at_datetime_utc: z.string().nullish(),
-      }),
-    )
-    .default([]),
+// search-v2: the same job fields as the old /search (which now answers 404), under data.jobs.
+const JSearchJobFields = z.looseObject({
+  job_id: z.string(),
+  job_title: z.string().nullish(),
+  employer_name: z.string().nullish(),
+  job_description: z.string().nullish(),
+  job_apply_link: z.string().nullish(),
+  job_google_link: z.string().nullish(),
+  job_location: z.string().nullish(),
+  job_city: z.string().nullish(),
+  job_state: z.string().nullish(),
+  job_country: z.string().nullish(),
+  job_is_remote: z.boolean().nullish(),
+  job_min_salary: z.number().nullish(),
+  job_max_salary: z.number().nullish(),
+  job_salary_currency: z.string().nullish(),
+  job_salary_period: z.string().nullish(),
+  job_posted_at_datetime_utc: z.string().nullish(),
 });
-type JSearchJob = z.infer<typeof JSearchPage>['data'][number];
+const JSearchPage = z.object({
+  data: z.object({ jobs: z.array(JSearchJobFields).default([]) }).default({ jobs: [] }),
+});
+type JSearchJob = z.infer<typeof JSearchJobFields>;
 
 /** Rand a year, as `jobs` holds it. Only what can be turned into that honestly. */
 function jsearchSalary(job: JSearchJob, value: number | null | undefined) {
@@ -151,7 +149,7 @@ export function normaliseJSearch(job: JSearchJob): unknown {
 
 export function fetchJSearch(apiKey: string, terms: string[], fetchImpl: typeof fetch = fetch): Promise<Fetched> {
   return collect(terms, async (term) => {
-    const url = new URL('https://jsearch.p.rapidapi.com/search');
+    const url = new URL('https://jsearch.p.rapidapi.com/search-v2');
     url.search = new URLSearchParams({
       query: `${term} in South Africa`,
       country: 'za',
@@ -163,7 +161,7 @@ export function fetchJSearch(apiKey: string, terms: string[], fetchImpl: typeof 
       'x-rapidapi-key': apiKey,
       'x-rapidapi-host': 'jsearch.p.rapidapi.com',
     });
-    return JSearchPage.parse(body).data.map(normaliseJSearch);
+    return JSearchPage.parse(body).data.jobs.map(normaliseJSearch);
   });
 }
 

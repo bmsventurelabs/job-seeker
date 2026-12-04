@@ -170,11 +170,12 @@ function fakeFetch(rules: [RegExp, unknown | number][]) {
 
 describe('fetching', () => {
   it('jsearch asks for South Africa with the key in a header', async () => {
-    const { fetchImpl, requests } = fakeFetch([[/jsearch/, { status: 'OK', data: [jsearch] }]]);
+    const { fetchImpl, requests } = fakeFetch([[/jsearch/, { status: 'OK', data: { jobs: [jsearch] } }]]);
     const { jobs, failures } = await fetchJSearch('secret', ['nurse'], fetchImpl);
     expect(jobs).toHaveLength(1);
     expect(failures).toEqual([]);
     const url = new URL(requests[0]!.url);
+    expect(url.pathname).toBe('/search-v2');
     expect(url.searchParams.get('query')).toBe('nurse in South Africa');
     expect(url.searchParams.get('country')).toBe('za');
     expect(url.search).not.toContain('secret');
@@ -241,12 +242,14 @@ describe('fetching', () => {
       [
         /jsearch/,
         {
-          data: [
-            { ...jsearch, job_id: 'script', job_apply_link: 'javascript:alert(1)' },
-            { ...jsearch, job_id: 'untitled', job_title: '' },
-            { ...jsearch, job_id: 'anon', employer_name: null },
-            { ...jsearch, job_id: 'good' },
-          ],
+          data: {
+            jobs: [
+              { ...jsearch, job_id: 'script', job_apply_link: 'javascript:alert(1)' },
+              { ...jsearch, job_id: 'untitled', job_title: '' },
+              { ...jsearch, job_id: 'anon', employer_name: null },
+              { ...jsearch, job_id: 'good' },
+            ],
+          },
         },
       ],
     ]);

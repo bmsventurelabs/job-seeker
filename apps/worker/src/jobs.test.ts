@@ -133,16 +133,18 @@ describe.skipIf(!available)('jobs (Postgres)', () => {
     return (async () =>
       new Response(
         JSON.stringify({
-          data: listings().map((job) => ({
-            job_id: job.externalId,
-            job_title: job.title,
-            employer_name: job.company,
-            job_description: job.description,
-            job_apply_link: job.applyUrl,
-            job_location: job.location,
-            job_is_remote: job.remote,
-            job_posted_at_datetime_utc: job.postedAt,
-          })),
+          data: {
+            jobs: listings().map((job) => ({
+              job_id: job.externalId,
+              job_title: job.title,
+              employer_name: job.company,
+              job_description: job.description,
+              job_apply_link: job.applyUrl,
+              job_location: job.location,
+              job_is_remote: job.remote,
+              job_posted_at_datetime_utc: job.postedAt,
+            })),
+          },
         }),
       )) as unknown as typeof fetch;
   }
