@@ -20,6 +20,7 @@ import type {
   Profile,
   ProfileData,
   ProfileList,
+  SuggestedAnswer,
 } from '@job-crawler/contracts';
 import type { AutofillView, FormView } from './autofill';
 
@@ -45,6 +46,8 @@ export interface Requests {
   'jobs.setFeedback': null;
   'autofill.start': AutofillView;
   'autofill.answer': FormView;
+  'autofill.suggest': SuggestedAnswer;
+  'autofill.put': FormView;
   'coverLetters.write': CoverLetter;
   'autofill.cover': FormView;
   'applications.list': ApplicationList;
@@ -97,6 +100,10 @@ export interface Inputs {
   'autofill.start': ProfileRef & { tabId: number; jobId: string | null };
   /** The panel keeps the view: the service worker can be stopped between questions. */
   'autofill.answer': { view: FormView; answer: string; save: boolean };
+  /** A draft answer to one open question, from the profile and the job, for the person to edit. */
+  'autofill.suggest': ProfileRef & { jobId: string | null; question: string };
+  /** The person's answer to an open question, in place of what was in the field. */
+  'autofill.put': { view: FormView; fieldId: string; value: string; save: boolean };
   /** The letter kept for the job, or a new one when fresh. */
   'coverLetters.write': JobRef & { fresh: boolean };
   /** Keeps the letter as the person left it, and puts it in the form's cover letter fields. */

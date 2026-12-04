@@ -22,6 +22,7 @@ import {
   PingResult,
   Profile,
   ProfileList,
+  SuggestedAnswer,
   TokenResponse,
 } from '@job-crawler/contracts';
 import { z } from 'zod';
@@ -266,6 +267,13 @@ export function createSession({ apiUrl, extensionId, storage, launchWebAuthFlow,
 
     answerAutofill: async ({ runId, answer, save }: { runId: string; answer: string; save: boolean }) =>
       (await send('POST', `/autofill/${encodeURIComponent(runId)}/answer`, { answer, save }, AutofillStep))!,
+
+    suggestAnswer: async ({ jobId, question, ...profile }: Inputs['autofill.suggest']): Promise<SuggestedAnswer> =>
+      (await send('POST', `${profilePath(profile)}/answer-suggestion`, { jobId, question }, SuggestedAnswer))!,
+
+    saveAnswer: async ({ question, answer, ...profile }: ProfileRef & { question: string; answer: string }) => {
+      await send('PUT', `${profilePath(profile)}/saved-answers`, { question, answer });
+    },
 
     writeCoverLetter: async ({ fresh, ...job }: Inputs['coverLetters.write']): Promise<CoverLetter> =>
       (await send('POST', `${profilePath(job)}/cover-letter`, { jobId: job.jobId, fresh }, CoverLetter))!,

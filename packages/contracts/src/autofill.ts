@@ -79,3 +79,28 @@ export type AutofillAnswerRequest = z.infer<typeof AutofillAnswerRequest>;
 /** GET /profiles/:id/cv/file: where the extension reads the CV to attach it. */
 export const CvFileResponse = z.object({ url: z.url(), fileName: z.string() });
 export type CvFileResponse = z.infer<typeof CvFileResponse>;
+
+/** POST /profiles/:id/answer-suggestion: a draft answer to one open question, for the person to edit. */
+export const SuggestAnswerRequest = z.object({
+  /** The job being applied for, when it came from the jobs list: the answer can speak to it. */
+  jobId: JobId.nullable(),
+  question: z.string().trim().min(1).max(1_000),
+});
+export type SuggestAnswerRequest = z.infer<typeof SuggestAnswerRequest>;
+
+/**
+ * The draft, with [bracketed] gaps for what only the person knows; an empty answer when the question is theirs to
+ * answer (the law, eligibility, consent, pay, or who they are).
+ */
+export const SuggestedAnswer = z.object({ answer: z.string().max(MAX_ANSWER_CHARS) });
+export type SuggestedAnswer = z.infer<typeof SuggestedAnswer>;
+
+/** A [bracketed] gap the person still has to fill in. */
+export const hasAnswerGap = (answer: string) => /\[[^\]\n]{2,}\]/.test(answer);
+
+/** PUT /profiles/:id/saved-answers: an answer kept for the next form that asks the same question. */
+export const SaveAnswerRequest = z.object({
+  question: z.string().trim().min(1).max(1_000),
+  answer: z.string().trim().min(1).max(MAX_ANSWER_CHARS),
+});
+export type SaveAnswerRequest = z.infer<typeof SaveAnswerRequest>;

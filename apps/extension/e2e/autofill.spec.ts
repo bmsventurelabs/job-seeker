@@ -101,12 +101,34 @@ test('fills a Greenhouse form from the profile, attaches the CV, and asks the re
   await expect(selected('question_102')).toHaveText('No');
   await expect(selected('question_103')).toHaveText('No');
   await expect(row('visa sponsorship')).toContainText('Filled');
-  // Optional, and nothing drafted it: the person's.
-  await expect(row('month-end close')).toContainText('Left for you');
+  // Optional, and nothing drafted it: the person's, to answer in the panel.
+  await expect(row('month-end close')).toContainText('Answer');
   await expect(row('Country')).toContainText('Left for you');
   await expect(page.getByText('8 / 12 fields')).toBeVisible();
   await expect(job.getByRole('button', { name: 'Submit application' })).toBeVisible();
   await shot('greenhouse-done');
+
+  // An open question: a suggested answer to start from, its gap filled in by the person, then into the form.
+  await row('month-end close').click();
+  await question().getByRole('button', { name: 'Suggest an answer' }).click();
+  const box = question().getByRole('textbox', { name: 'Your answer' });
+  await expect(box).toHaveValue('I closed the month in five days by [how you sped it up].');
+  const use = question().getByRole('button', { name: 'Use this answer' });
+  await expect(use).toBeDisabled();
+  await expect(question()).toContainText('Fill in the [bracketed] parts');
+  await shot('greenhouse-suggest');
+  await box.fill('I closed the month in five days by reconciling daily.');
+  await use.click();
+  await expect(question()).toHaveCount(0);
+  await expect(job.locator('#question_104')).toHaveValue('I closed the month in five days by reconciling daily.');
+  await expect(row('month-end close')).toContainText('Filled');
+  await expect(page.getByText('9 / 12 fields')).toBeVisible();
+
+  // Opened again, it holds what went in, to edit.
+  await row('month-end close').click();
+  await expect(box).toHaveValue('I closed the month in five days by reconciling daily.');
+  await row('month-end close').click();
+  await expect(question()).toHaveCount(0);
 
   // The cover letter: written, edited, and attached as a text file the field accepts.
   const letter = await useCoverLetter((text) => text.replace('four shops', 'four shops in Durban'));
@@ -115,7 +137,7 @@ test('fills a Greenhouse form from the profile, attaches the CV, and asks the re
     await job.locator('#cover_letter').evaluate((el: HTMLInputElement) => el.files?.[0]?.text() ?? Promise.resolve('')),
   ).toBe(letter);
   await expect(row('Cover Letter')).toContainText('Cover letter');
-  await expect(page.getByText('9 / 12 fields')).toBeVisible();
+  await expect(page.getByText('10 / 12 fields')).toBeVisible();
   await shot('greenhouse-cover');
 
   // Submitted on the page: into the tracker.
@@ -200,7 +222,7 @@ test('fills a Workday application a page at a time, as the person continues', as
   await expect(row('visa sponsorship')).toContainText('Filled');
   await expect(box('primaryQuestionnaire--q1').locator('button')).toHaveText('No');
   await expect(row('When can you start?')).toContainText('Left for you');
-  await expect(row('Why do you want to join')).toContainText('Left for you');
+  await expect(row('Why do you want to join')).toContainText('Answer');
 
   // Voluntary Disclosures: the person's own, consent included.
   await job.getByRole('button', { name: 'Save and Continue' }).click();

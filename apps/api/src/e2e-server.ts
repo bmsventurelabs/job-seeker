@@ -34,6 +34,8 @@ const parses = new Set<Promise<void>>();
 const STAND_IN_FOLLOW_UP =
   'Subject: Following up on my application\n\nDear Hiring Manager,\n\nI’m still keen on the role.\n\nKind regards,\nThandi Nkosi';
 const STAND_IN_LETTER = 'Dear Hiring Manager,\n\nI kept the books for four shops.\n\nKind regards,\nThandi Nkosi';
+// A suggested answer with a gap for what only the person knows, as the real writer leaves one.
+const STAND_IN_ANSWER = 'I closed the month in five days by [how you sped it up].';
 
 // PayFast's published sandbox merchant. The test posts PayFast's notification itself, signed as PayFast signs it;
 // where it comes from and PayFast's confirmation are stood in, and cancelling reaches no one.
@@ -80,7 +82,7 @@ root.use(
     },
     // No worker here: a search asked for is accepted, and nothing more happens.
     jobs: { db: database.db, sendJob: async () => null },
-    autofill: { db: database.db, runs: ai.autofill },
+    autofill: { db: database.db, runs: ai.autofill, suggest: async () => ({ ok: true, text: STAND_IN_ANSWER }) },
     // A stand-in writer: the letter is the test's, signed as the real writer signs it.
     coverLetters: {
       db: database.db,

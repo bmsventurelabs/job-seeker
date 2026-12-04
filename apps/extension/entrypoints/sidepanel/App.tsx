@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import { ask } from '@/lib/ask';
 import { JobsScreen } from './JobsScreen';
-import { AppHeader, BottomNav, Logo, Notice, type Tab, UpgradeContext } from './parts';
+import { AppHeader, BottomNav, Notice, type Tab, UpgradeContext } from './parts';
 import { ProfilesScreen } from './ProfilesScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { TrackerScreen } from './TrackerScreen';
@@ -84,11 +84,12 @@ export function App() {
 function Welcome({ children }: { children: ReactNode }) {
   return (
     <main className="sign-in">
-      <div className="brand">
-        <Logo />
-        <span className="wordmark">Job Crawler</span>
+      <div className="welcome">
+        <img src="/icon/128.png" width="64" height="64" alt="" />
+        <h1 className="wordmark">Job Crawler</h1>
+        <p className="muted">Find jobs that fit your CV, fill in applications faster, and track every one.</p>
       </div>
-      {children}
+      <div className="sign-in-card">{children}</div>
     </main>
   );
 }

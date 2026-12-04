@@ -7,7 +7,7 @@ import type { MastraModelConfig } from '@mastra/core/llm';
 import { PostgresStore } from '@mastra/pg';
 import { z } from 'zod';
 import { type AutofillDeps, autofillRuns, createAutofillWorkflow, createFormFiller } from './autofill';
-import { coverLetterWriter, createWriter, followUpWriter } from './writer';
+import { answerWriter, coverLetterWriter, createWriter, followUpWriter } from './writer';
 
 /** Where routes.ts puts the signed-in user's id. */
 export const USER_ID = 'userId';
@@ -49,6 +49,7 @@ export function createMastra(databaseUrl: string, ai: AiDeps) {
     autofill: autofillRuns(mastra),
     writeCoverLetter: writer && coverLetterWriter({ db: ai.db, agent: writer, dailyAiCalls: ai.dailyAiCalls }),
     writeFollowUp: writer && followUpWriter({ db: ai.db, agent: writer, dailyAiCalls: ai.dailyAiCalls }),
+    suggestAnswer: writer && answerWriter({ db: ai.db, agent: writer, dailyAiCalls: ai.dailyAiCalls }),
     async close() {
       await mastra.shutdown();
       await storage.close();

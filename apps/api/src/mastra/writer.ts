@@ -1,9 +1,11 @@
 // The writer agent (Claude Sonnet): a cover letter for one job, from the profile without its contact details. The
 // person's name is added to the sign-off here, so it never goes to the model.
-import { type ApplicationStatus, MAX_COVER_LETTER_CHARS } from '@job-crawler/contracts';
-import { formProfileText } from '@job-crawler/core';
+import { type ApplicationStatus, MAX_ANSWER_CHARS, MAX_COVER_LETTER_CHARS } from '@job-crawler/contracts';
+import { formProfileText, isDemographic } from '@job-crawler/core';
 import { DAILY_AI_CALLS, type Db, schema, takeAiCall } from '@job-crawler/db';
 import {
+  ANSWER_INSTRUCTIONS,
+  answerPrompt,
   COVER_LETTER_INSTRUCTIONS,
   coverLetterPrompt,
   FOLLOW_UP_INSTRUCTIONS,
@@ -129,3 +131,59 @@ export function followUpWriter({ db, agent, dailyAiCalls = DAILY_AI_CALLS }: Wri
 }
 
 export type FollowUpEmailWriter = ReturnType<typeof followUpWriter>;
+
+/** Room for its thinking and a 180-word answer. */
+const MAX_ANSWER_TOKENS = 3_000;
+/** The job ad as the answer sees it: enough to speak to the job. */
+const MAX_ANSWER_JOB_CHARS = 6_000;
+
+export type SuggestResult = { ok: true; text: string } | { ok: false; reason: 'not_found' | 'capped' };
+
+/**
+ * Suggests an answer to one open question on an application form, from a profile the user owns and the job when there
+ * is one. An empty text when the question is the person's own to answer: the model says NONE, or it asks who they are.
+ */
+export function answerWriter({ db, agent, dailyAiCalls = DAILY_AI_CALLS }: WriterDeps) {
+  return async ({
+    userId,
+    profileId,
+    jobId,
+    question,
+  }: {
+    userId: string;
+    profileId: string;
+    jobId: string | null;
+    question: string;
+  }): Promise<SuggestResult> => {
+    const [profile] = await db
+      .select({ data: profiles.data })
+      .from(profiles)
+      .where(and(eq(profiles.id, profileId), eq(profiles.userId, userId)));
+    if (!profile) return { ok: false, reason: 'not_found' };
+    if (isDemographic(question)) return { ok: true, text: '' };
+    const [job] = jobId
+      ? await db
+          .select({ title: jobs.title, company: jobs.company, description: jobs.description })
+          .from(jobs)
+          .where(eq(jobs.id, jobId))
+      : [];
+    if (!(await takeAiCall(db, userId, dailyAiCalls))) return { ok: false, reason: 'capped' };
+
+    const result = await agent.generate(
+      answerPrompt({
+        profile: formProfileText(profile.data),
+        job: job ? `${job.title} at ${job.company}\n${job.description.slice(0, MAX_ANSWER_JOB_CHARS)}` : null,
+        question,
+      }),
+      {
+        ...PRIVATE_ROUTING,
+        instructions: ANSWER_INSTRUCTIONS,
+        modelSettings: { maxOutputTokens: MAX_ANSWER_TOKENS },
+      },
+    );
+    const text = result.text.trim();
+    return { ok: true, text: /^none\.?$/i.test(text) ? '' : text.slice(0, MAX_ANSWER_CHARS) };
+  };
+}
+
+export type AnswerSuggester = ReturnType<typeof answerWriter>;

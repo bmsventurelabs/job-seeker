@@ -42,6 +42,7 @@ export default defineBackground(() => {
     },
     startAutofill: (input) => session.startAutofill(input),
     answerAutofill: (input) => session.answerAutofill(input),
+    saveAnswer: (input) => session.saveAnswer(input),
     saveCoverLetter: (input) => session.saveCoverLetter(input),
     sleep,
   });
@@ -66,6 +67,8 @@ export default defineBackground(() => {
     'jobs.setFeedback': (input) => session.setJobFeedback(input).then(() => null),
     'autofill.start': (input) => autofill.start(input),
     'autofill.answer': (input) => autofill.answer(input),
+    'autofill.suggest': (input) => session.suggestAnswer(input),
+    'autofill.put': (input) => autofill.put(input),
     'coverLetters.write': (input) => session.writeCoverLetter(input),
     'autofill.cover': (input) => autofill.cover(input),
     'applications.list': () => session.listApplications(),

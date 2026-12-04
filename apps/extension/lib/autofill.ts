@@ -24,7 +24,18 @@ export interface AutofillRow {
   note: string | null;
   /** A field for the cover letter: typed in, or attached as a file. */
   cover: 'text' | 'file' | null;
+  /** The question as the workflow was asked it; null for fields it never saw (the profile's, files, the cover letter). */
+  field: FormField | null;
+  /** What went into the field from the workflow: the AI's draft, a saved answer or the person's. */
+  value: string | null;
 }
+
+/** An open question the person can answer, or edit the answer to, in the panel: a text field the workflow was asked. */
+export const editable = (row: AutofillRow): boolean =>
+  !!row.field &&
+  (row.field.kind === 'text' || row.field.kind === 'textarea') &&
+  !row.cover &&
+  row.status !== 'needs_you';
 
 export interface FormView {
   status: 'form';
@@ -55,6 +66,7 @@ export interface AutofillDeps {
   fetchBytes(url: string): Promise<ArrayBuffer>;
   startAutofill(input: { profileId: string; jobId: string | null; fields: FormField[] }): Promise<AutofillStep>;
   answerAutofill(input: { runId: string; answer: string; save: boolean }): Promise<AutofillStep>;
+  saveAnswer(input: { profileId: string; question: string; answer: string }): Promise<void>;
   saveCoverLetter(input: { profileId: string; jobId: string; text: string }): Promise<void>;
   sleep(ms: number): Promise<void>;
 }
@@ -93,7 +105,9 @@ export function createAutofill(deps: AutofillDeps) {
         })
       : {};
     for (const answer of fresh) {
-      rows.get(answer.fieldId)!.status = report?.[answer.fieldId] ? (answer.source === 'ai' ? 'ai' : 'filled') : 'left';
+      const row = rows.get(answer.fieldId)!;
+      row.status = report?.[answer.fieldId] ? (answer.source === 'ai' ? 'ai' : 'filled') : 'left';
+      if (report?.[answer.fieldId]) row.value = answer.value;
     }
     for (const fieldId of step.left) {
       const row = rows.get(fieldId);
@@ -148,6 +162,8 @@ export function createAutofill(deps: AutofillDeps) {
         status: 'needs_you',
         note: null,
         cover: field.plan === 'cover' ? (field.kind === 'file' ? 'file' : 'text') : null,
+        field: null,
+        value: null,
       }));
       const row = (fieldId: string) => rows.find((r) => r.fieldId === fieldId)!;
       const values: FillValue[] = [];
@@ -202,6 +218,7 @@ export function createAutofill(deps: AutofillDeps) {
         rows,
         question: null,
       };
+      for (const field of questions) row(field.id).field = toFormField(field);
       if (questions.length === 0) return view;
       return applyStep(view, await deps.startAutofill({ profileId, jobId, fields: questions.map(toFormField) }));
     },
@@ -209,6 +226,36 @@ export function createAutofill(deps: AutofillDeps) {
     async answer({ view, answer, save }: { view: FormView; answer: string; save: boolean }): Promise<FormView> {
       if (!view.runId) return view;
       return applyStep(view, await deps.answerAutofill({ runId: view.runId, answer, save }));
+    },
+
+    /**
+     * Puts the person's answer to an open question in its field, in place of whatever was there, and keeps it in the
+     * profile's saved answers when they ask. The field is left for them when the page won't take it.
+     */
+    async put({
+      view,
+      fieldId,
+      value,
+      save,
+    }: {
+      view: FormView;
+      fieldId: string;
+      value: string;
+      save: boolean;
+    }): Promise<FormView> {
+      const rows = view.rows.map((row) => ({ ...row }));
+      const row = rows.find((r) => r.fieldId === fieldId);
+      if (!row || !editable(row)) return view;
+      const report =
+        (await deps.ask<FillReport | null>(view.tabId, view.frameId, {
+          type: 'jobcrawler.fill',
+          values: [{ fieldId, value }],
+          files: [],
+        })) ?? {};
+      if (save) await deps.saveAnswer({ profileId: view.profileId, question: row.label, answer: value });
+      row.status = report[fieldId] ? 'filled' : 'left';
+      row.value = report[fieldId] ? value : null;
+      return { ...view, rows };
     },
 
     /** Keeps the letter as the person left it, and puts it in every cover letter field: typed, or as a text file. */

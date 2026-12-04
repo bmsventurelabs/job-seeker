@@ -1,6 +1,6 @@
 import { type AutofillStep, EMPTY_PROFILE_DATA, type Profile } from '@job-crawler/contracts';
 import { describe, expect, it } from 'vitest';
-import { type AutofillDeps, bytesToBase64, createAutofill, type FormView, progress } from './autofill';
+import { type AutofillDeps, bytesToBase64, createAutofill, editable, type FormView, progress } from './autofill';
 import type { FillReport, PageField, PageRequest, PageScan } from './page';
 
 const PROFILE_ID = '11111111-1111-4111-8111-111111111111';
@@ -52,6 +52,7 @@ function fakes(over: Partial<AutofillDeps> & { scans?: (PageScan | null)[][]; fa
   const fills: Extract<PageRequest, { type: 'jobcrawler.fill' }>[] = [];
   const started: Parameters<AutofillDeps['startAutofill']>[0][] = [];
   const saved: Parameters<AutofillDeps['saveCoverLetter']>[0][] = [];
+  const answers: Parameters<AutofillDeps['saveAnswer']>[0][] = [];
   let scanRound = 0;
   const scans = over.scans ?? [[{ form: true, builder: 'greenhouse', fields: FIELDS }]];
   const deps: AutofillDeps = {
@@ -91,10 +92,11 @@ function fakes(over: Partial<AutofillDeps> & { scans?: (PageScan | null)[][]; fa
       left: [],
     }),
     saveCoverLetter: async (input) => void saved.push(input),
+    saveAnswer: async (input) => void answers.push(input),
     sleep: async () => {},
     ...over,
   };
-  return { deps, fills, started, saved };
+  return { deps, fills, started, saved, answers };
 }
 
 const status = (view: FormView) => Object.fromEntries(view.rows.map((row) => [row.fieldId, row.status]));
@@ -154,6 +156,51 @@ describe('autofill', () => {
     });
     const view = (await createAutofill(deps).start({ tabId: 7, profileId: PROFILE_ID, jobId: null })) as FormView;
     expect(status(view)).toMatchObject({ email: 'left', phone: 'left', 'q-why': 'left', 'q-visa': 'needs_you' });
+  });
+
+  it('lets the person answer, or edit, the open questions the workflow was asked', async () => {
+    const { deps } = fakes({
+      startAutofill: async () => ({
+        runId: RUN_ID,
+        answers: [{ fieldId: 'q-why', value: 'I close books well.', source: 'ai' }],
+        question: null,
+        left: ['phone'],
+      }),
+    });
+    const view = (await createAutofill(deps).start({ tabId: 7, profileId: PROFILE_ID, jobId: null })) as FormView;
+    const row = (id: string) => view.rows.find((r) => r.fieldId === id)!;
+    // The AI's draft and an open question nobody answered; not the profile's fields, files, choices or the left ones.
+    expect(row('q-why')).toMatchObject({ status: 'ai', value: 'I close books well.' });
+    expect(view.rows.filter(editable).map((r) => r.fieldId)).toEqual(['phone', 'q-why']);
+  });
+
+  it('puts the person’s answer in its field and keeps it when asked', async () => {
+    const { deps, fills, answers } = fakes();
+    const autofill = createAutofill(deps);
+    const first = (await autofill.start({ tabId: 7, profileId: PROFILE_ID, jobId: null })) as FormView;
+    fills.length = 0;
+    const next = await autofill.put({
+      view: first,
+      fieldId: 'q-why',
+      value: 'I closed the month in five days.',
+      save: true,
+    });
+    expect(fills[0]!.values).toEqual([{ fieldId: 'q-why', value: 'I closed the month in five days.' }]);
+    expect(answers).toEqual([
+      { profileId: PROFILE_ID, question: 'Why us?', answer: 'I closed the month in five days.' },
+    ]);
+    expect(next.rows.find((r) => r.fieldId === 'q-why')).toMatchObject({
+      status: 'filled',
+      value: 'I closed the month in five days.',
+    });
+    // The question still waiting stays where it was.
+    expect(next.question?.id).toBe('q-visa');
+
+    fills.length = 0;
+    await autofill.put({ view: next, fieldId: 'q-why', value: 'Again.', save: false });
+    expect(answers).toHaveLength(1);
+    // A field that isn't an open question isn't touched.
+    expect(await autofill.put({ view: next, fieldId: 'email', value: 'x', save: false })).toBe(next);
   });
 
   it('attaches no file for a pasted CV', async () => {

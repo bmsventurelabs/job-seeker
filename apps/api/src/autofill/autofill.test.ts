@@ -1,6 +1,12 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { AutofillStep, EMPTY_PROFILE_DATA, ErrorResponse, type FormField } from '@job-crawler/contracts';
+import {
+  AutofillStep,
+  EMPTY_PROFILE_DATA,
+  ErrorResponse,
+  type FormField,
+  SuggestedAnswer,
+} from '@job-crawler/contracts';
 import { createDatabase, type Database, ping, schema } from '@job-crawler/db';
 import { createTestDatabase, postgresAvailable, type TestDatabase } from '@job-crawler/db/testing';
 import { createMockModel } from '@mastra/core/test-utils/llm-mock';
@@ -42,6 +48,23 @@ function fakeModel() {
   return { model: base as never, state };
 }
 
+/** A stand-in for the writer: replies with the test's text, and records what it was asked. */
+function fakeWriter() {
+  const state = { text: '', prompts: [] as string[] };
+  const base = createMockModel({ mockText: '', version: 'v2' }) as unknown as Record<
+    'doGenerate' | 'doStream',
+    (...args: unknown[]) => Promise<unknown>
+  >;
+  for (const method of ['doGenerate', 'doStream'] as const) {
+    base[method] = async (...args) => {
+      state.prompts.push(JSON.stringify(args));
+      const now = createMockModel({ mockText: state.text, version: 'v2' }) as unknown as typeof base;
+      return now[method](...args);
+    };
+  }
+  return { model: base as never, state };
+}
+
 const field = (over: Partial<FormField> & Pick<FormField, 'id' | 'label'>): FormField => ({
   kind: 'text',
   required: false,
@@ -69,6 +92,7 @@ describe.skipIf(!available)('autofill (Postgres)', () => {
   let server: Server;
   let base: string;
   const fake = fakeModel();
+  const writer = fakeWriter();
   const agentErrors: unknown[] = [];
 
   beforeAll(async () => {
@@ -77,6 +101,7 @@ describe.skipIf(!available)('autofill (Postgres)', () => {
     ai = createMastra(testDb.url, {
       db: database.db,
       model: fake.model,
+      writerModel: writer.model,
       dailyAiCalls: CAP,
       onAgentError: (err) => agentErrors.push(err),
     });
@@ -85,7 +110,7 @@ describe.skipIf(!available)('autofill (Postgres)', () => {
       version: 'test',
       checkDb: () => ping(database.db),
       auth: { db: database.db, publicUrl: PUBLIC_URL, jwtSecret: SECRET, extensionIds: ['a'.repeat(32)] },
-      autofill: { db: database.db, runs: ai.autofill },
+      autofill: { db: database.db, runs: ai.autofill, suggest: ai.suggestAnswer },
     });
     await new Promise<void>((resolve) => (server = app.listen(0, () => resolve())));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -102,6 +127,8 @@ describe.skipIf(!available)('autofill (Postgres)', () => {
     fake.state.output = { answers: [] };
     fake.state.prompts.length = 0;
     fake.state.failure = null;
+    writer.state.text = '';
+    writer.state.prompts.length = 0;
     agentErrors.length = 0;
   });
 
@@ -140,7 +167,9 @@ describe.skipIf(!available)('autofill (Postgres)', () => {
       expect(res.status).toBe(200);
       return AutofillStep.parse(await res.json());
     };
-    return { userId: user!.id, profileId: profile!.id, call, start, answer };
+    const suggest = (question: string, jobId: string | null = null) =>
+      call('POST', `/profiles/${profile!.id}/answer-suggestion`, { jobId, question });
+    return { userId: user!.id, profileId: profile!.id, call, start, answer, suggest };
   }
 
   it('needs sign-in', async () => {
@@ -270,6 +299,100 @@ describe.skipIf(!available)('autofill (Postgres)', () => {
     expect(step.question).toBeNull();
     const res = await user.call('POST', `/autofill/${step.runId}/answer`, { answer: 'x', save: false });
     expect(res.status).toBe(409);
+  });
+
+  describe('suggested answers', () => {
+    const REMOTE = 'Tell us about your experience working in a remote environment. What has worked well for you?';
+
+    it('drafts an answer from the profile and the job, without the person’s name or contact details', async () => {
+      const user = await signIn();
+      const [job] = await database.db
+        .insert(jobs)
+        .values({
+          source: 'greenhouse',
+          externalId: crypto.randomUUID(),
+          url: 'https://example.com/job',
+          applyUrl: 'https://example.com/apply',
+          title: 'Financial Accountant',
+          company: 'Kitebird Labs',
+          location: 'Remote',
+          remote: true,
+          description: 'A remote team that closes the books together.',
+          dedupeKey: crypto.randomUUID(),
+        })
+        .returning();
+      writer.state.text = 'I kept IFRS reporting on track from home by [how you kept in touch].';
+      const res = await user.suggest(`${REMOTE} *`, job!.id);
+      expect(res.status).toBe(200);
+      expect(SuggestedAnswer.parse(await res.json()).answer).toBe(writer.state.text);
+      const prompt = writer.state.prompts.join();
+      expect(prompt).toContain('working in a remote environment');
+      expect(prompt).toContain('A remote team that closes the books together.');
+      expect(prompt).toContain('IFRS');
+      expect(prompt).not.toContain('Thandi');
+      expect(prompt).not.toContain('thandi@example.com');
+    });
+
+    it('gives no answer to what is the person’s own to answer', async () => {
+      const user = await signIn();
+      writer.state.text = 'NONE';
+      const res = await user.suggest('Do you have a criminal record?');
+      expect(SuggestedAnswer.parse(await res.json()).answer).toBe('');
+      // Who they are never reaches the model.
+      writer.state.prompts.length = 0;
+      const gender = await user.suggest('Gender');
+      expect(SuggestedAnswer.parse(await gender.json()).answer).toBe('');
+      expect(writer.state.prompts).toEqual([]);
+    });
+
+    it('stops at the daily cap', async () => {
+      const user = await signIn();
+      const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Johannesburg' });
+      await database.db.insert(usage).values({ userId: user.userId, day: today, aiCalls: CAP });
+      const res = await user.suggest(REMOTE);
+      expect(res.status).toBe(429);
+      expect(writer.state.prompts).toEqual([]);
+    });
+
+    it('answers 404 for someone else’s profile', async () => {
+      const owner = await signIn();
+      const stranger = await signIn();
+      const res = await stranger.call('POST', `/profiles/${owner.profileId}/answer-suggestion`, {
+        jobId: null,
+        question: REMOTE,
+      });
+      expect(res.status).toBe(404);
+      expect(writer.state.prompts).toEqual([]);
+    });
+  });
+
+  describe('saved answers', () => {
+    it('keeps the person’s answer for the next form that asks', async () => {
+      const user = await signIn();
+      const put = await user.call('PUT', `/profiles/${user.profileId}/saved-answers`, {
+        question: 'Notice period *',
+        answer: '1 month',
+      });
+      expect(put.status).toBe(204);
+      // Kept again, it replaces the first.
+      await user.call('PUT', `/profiles/${user.profileId}/saved-answers`, {
+        question: 'Notice period',
+        answer: '2 weeks',
+      });
+      const step = await user.start([NOTICE]);
+      expect(step.answers).toEqual([{ fieldId: NOTICE.id, value: '2 weeks', source: 'saved' }]);
+    });
+
+    it('answers 404 for someone else’s profile', async () => {
+      const owner = await signIn();
+      const stranger = await signIn();
+      const res = await stranger.call('PUT', `/profiles/${owner.profileId}/saved-answers`, {
+        question: 'Notice period',
+        answer: 'Stolen',
+      });
+      expect(res.status).toBe(404);
+      expect(await database.db.select().from(savedAnswers).where(eq(savedAnswers.answer, 'Stolen'))).toEqual([]);
+    });
   });
 
   describe('ownership', () => {

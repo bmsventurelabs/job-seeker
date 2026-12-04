@@ -364,15 +364,51 @@ a:hover {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 20px;
-  padding: 16px;
+  gap: 28px;
+  padding: 24px 16px;
   text-align: center;
+}
+.welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 300px;
+}
+.welcome img {
+  border-radius: 16px;
+  box-shadow: 0 6px 16px rgba(21, 23, 28, 0.15);
+}
+.welcome .wordmark {
+  margin: 4px 0 0;
+  font-size: 26px;
+}
+.welcome p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.sign-in-card {
+  width: 100%;
+  max-width: 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.sign-in-card .primary {
+  width: 100%;
+}
+.agreement a {
+  white-space: nowrap;
 }
 .agreement {
   display: flex;
   gap: 8px;
   align-items: flex-start;
-  max-width: 320px;
   text-align: left;
   font-size: 13px;
   line-height: 1.45;
@@ -386,7 +422,7 @@ a:hover {
   margin-top: 1px;
 }
 
-.sign-in > p[role='status'] {
+.sign-in-card > p[role='status'] {
   max-width: 320px;
   font-size: 13px;
   line-height: 1.45;
@@ -1734,6 +1770,55 @@ input[type='date']::-webkit-calendar-picker-indicator:hover {
 
 .fill-status[data-status='left'] {
   color: var(--muted);
+}
+
+/* An open question answered or edited in the panel: the whole row opens its answer box. */
+button.fill-row.editable {
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.fill-row.editable:hover .fill-label {
+  text-decoration: underline;
+}
+
+button.fill-row.editable .fill-status[data-status='left'] {
+  color: var(--accent-ink);
+}
+
+.fill-edit {
+  display: inline-block;
+  margin-left: 6px;
+  transition: transform 0.15s;
+}
+
+button.fill-row.editable[aria-expanded='true'] .fill-edit {
+  transform: rotate(90deg);
+}
+
+.answer-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.answer-actions .primary {
+  flex: 1;
+}
+
+.answer-actions .secondary {
+  height: 44px;
+}
+
+.answer-note {
+  margin: 0;
+  color: var(--warn-ink);
 }
 
 .question {
