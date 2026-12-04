@@ -3,6 +3,7 @@ export * from './applications';
 export * from './auth';
 export * from './billing';
 export * from './autofill';
+export * from './page-guide';
 export * from './cover-letters';
 export * from './errors';
 export * from './health';

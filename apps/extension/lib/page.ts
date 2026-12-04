@@ -1,6 +1,6 @@
 // What the service worker and the content script say to each other about a job page. The content script reads only
 // form fields and acts only on a request, which the service worker sends only after the person pressed Autofill.
-import type { FormBuilder, FormField } from '@job-crawler/contracts';
+import type { FormBuilder, FormField, GuideField } from '@job-crawler/contracts';
 import type { ProfileKey } from '@job-crawler/core';
 
 /**
@@ -18,7 +18,8 @@ export interface PageField extends FormField {
 }
 
 export type PageScan =
-  | { form: true; builder: FormBuilder; fields: PageField[] }
+  /** `dialog`: a dialog or pop-up is open over the page, which the page guide reads. */
+  | { form: true; builder: FormBuilder; fields: PageField[]; dialog: boolean }
   /** `embedded`: the origin of a known form builder's frame on this page, which the extension may not read yet. */
   | { form: false; embedded: string | null };
 
@@ -36,7 +37,12 @@ export interface PageFile {
 export type FileValue = PageFile & { fieldId: string };
 
 export type PageRequest =
-  | { type: 'jobcrawler.scan' }
+  /** `guide`: the page guide's reading of a page no adapter knows; its fields are read and filled as it says. */
+  | { type: 'jobcrawler.scan'; guide?: GuideField[] }
+  /** The page's outline, for the page guide (adapters/outline.ts). */
+  | { type: 'jobcrawler.outline' }
+  /** Presses the button or link the person chose in the panel: never one that submits. */
+  | { type: 'jobcrawler.act'; ref: string }
   /** `files` are attached first, in order: an upload can draw the form again, dropping what was typed before it. */
   | { type: 'jobcrawler.fill'; values: FillValue[]; files: FileValue[] };
 
@@ -47,3 +53,9 @@ export interface PageChanged {
 
 /** Per field: whether the value is on the page now. */
 export type FillReport = Record<string, boolean>;
+
+/** What pressing an action did. `open`: a link to open in a new tab, which the page may not open itself. */
+export interface ActReport {
+  done: boolean;
+  open: string | null;
+}

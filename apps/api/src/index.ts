@@ -110,7 +110,7 @@ if (!stopping) {
     mastra,
     profiles: { db: database.db, storage, sendJob: queue.send },
     jobs: { db: database.db, sendJob: queue.send },
-    autofill: { db: database.db, runs: ai.autofill, suggest: ai.suggestAnswer },
+    autofill: { db: database.db, runs: ai.autofill, suggest: ai.suggestAnswer, guide: ai.pageGuide },
     coverLetters: storage && { db: database.db, storage, write: ai.writeCoverLetter },
     settings: { db: database.db, storage, cancelSubscription: subscriptionCanceller(billing) },
     billing,

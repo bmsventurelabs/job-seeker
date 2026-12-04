@@ -7,6 +7,7 @@ import type { MastraModelConfig } from '@mastra/core/llm';
 import { PostgresStore } from '@mastra/pg';
 import { z } from 'zod';
 import { type AutofillDeps, autofillRuns, createAutofillWorkflow, createFormFiller } from './autofill';
+import { createPageGuide, pageGuider } from './page-guide';
 import { answerWriter, coverLetterWriter, createWriter, followUpWriter } from './writer';
 
 /** Where routes.ts puts the signed-in user's id. */
@@ -37,8 +38,13 @@ export function createMastra(databaseUrl: string, ai: AiDeps) {
   const formFiller = ai.model && createFormFiller(ai.model);
   const autofill = createAutofillWorkflow({ ...ai, agent: formFiller });
   const writer = ai.writerModel && createWriter(ai.writerModel);
+  const pageGuide = ai.model && createPageGuide(ai.model);
   const mastra = new Mastra({
-    agents: { ...(formFiller ? { formFiller } : {}), ...(writer ? { writer } : {}) },
+    agents: {
+      ...(formFiller ? { formFiller } : {}),
+      ...(writer ? { writer } : {}),
+      ...(pageGuide ? { pageGuide } : {}),
+    },
     workflows: { ping, autofill },
     storage,
     // Registering the agent here matters: on its own it logs model failures to the console, request included.
@@ -50,6 +56,7 @@ export function createMastra(databaseUrl: string, ai: AiDeps) {
     writeCoverLetter: writer && coverLetterWriter({ db: ai.db, agent: writer, dailyAiCalls: ai.dailyAiCalls }),
     writeFollowUp: writer && followUpWriter({ db: ai.db, agent: writer, dailyAiCalls: ai.dailyAiCalls }),
     suggestAnswer: writer && answerWriter({ db: ai.db, agent: writer, dailyAiCalls: ai.dailyAiCalls }),
+    pageGuide: pageGuide && pageGuider({ db: ai.db, agent: pageGuide, dailyAiCalls: ai.dailyAiCalls }),
     async close() {
       await mastra.shutdown();
       await storage.close();

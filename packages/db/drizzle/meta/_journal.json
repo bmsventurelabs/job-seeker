@@ -57,6 +57,13 @@
       "when": 1794203894135,
       "tag": "0007_loud_namora",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796387946395,
+      "tag": "0008_slimy_ken_ellis",
+      "breakpoints": true
     }
   ]
 }

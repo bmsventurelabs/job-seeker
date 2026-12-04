@@ -3,13 +3,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { browser } from 'wxt/browser';
 import { ask } from '@/lib/ask';
 import { fitLabel, jobPlace, joined, postedAgo, sourceLabel } from '@/lib/job-display';
+import { shortDay } from '@/lib/tracker';
 import { AutofillScreen } from './AutofillScreen';
 import { BackIcon, Notice, OpenIcon, SaveIcon } from './parts';
 
 interface JobDetailScreenProps {
   profileId: string;
   jobId: string;
-  /** `changed`: the person saved the job or said not for me, so the list behind this is out of date. */
+  /** `changed`: the person saved the job, said not for me or applied, so the list behind this is out of date. */
   onBack(changed: boolean): void;
   onSignedOut(): void;
 }
@@ -168,10 +169,23 @@ export function JobDetailScreen({ profileId, jobId, onBack, onSignedOut }: JobDe
         </main>
         {job && (
           <div className="detail-foot">
-            <button className="primary" onClick={() => void openAndAutofill(job.applyUrl)}>
-              Open job page &amp; autofill
-              <OpenIcon />
-            </button>
+            {job.appliedOn ? (
+              // Applied already: it's in the tracker, and not to be applied for twice.
+              <>
+                <p className="applied-line" role="status">
+                  ✓ Applied {shortDay(job.appliedOn)} · in your tracker
+                </p>
+                <a className="applied-link" href={job.applyUrl} target="_blank" rel="noreferrer">
+                  Open the job page anyway
+                  <OpenIcon size={14} />
+                </a>
+              </>
+            ) : (
+              <button className="primary" onClick={() => void openAndAutofill(job.applyUrl)}>
+                Open job page &amp; autofill
+                <OpenIcon />
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -181,6 +195,10 @@ export function JobDetailScreen({ profileId, jobId, onBack, onSignedOut }: JobDe
           job={job}
           tabId={applyTab}
           onBack={() => setApplyTab(null)}
+          onApplied={(appliedOn) => {
+            changed.current = true;
+            setJob({ ...job, appliedOn });
+          }}
           onSignedOut={onSignedOut}
         />
       )}

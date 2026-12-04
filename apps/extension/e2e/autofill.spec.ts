@@ -143,7 +143,14 @@ test('fills a Greenhouse form from the profile, attaches the CV, and asks the re
   // Submitted on the page: into the tracker.
   await page.getByRole('button', { name: 'I submitted — add to tracker' }).click();
   await expect(page.getByText('✓ Added to your tracker')).toBeVisible();
-  await backToJobs();
+
+  // Applied: the job says so instead of offering to apply again, and leaves the jobs list for the tracker.
+  await page.getByRole('button', { name: 'Back to job' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '✓ Applied' })).toContainText('in your tracker');
+  await expect(page.getByRole('button', { name: /Open job page & autofill/ })).toHaveCount(0);
+  await shot('applied');
+  await page.getByRole('button', { name: 'Back to jobs' }).click();
+  await expect(page.locator('.job-title', { hasText: 'Financial Accountant' })).toHaveCount(0);
 });
 
 test('fills a Lever form, reusing the answer saved on the last one', async () => {
@@ -352,18 +359,49 @@ test('fills a PNet application: the phone without its code, the CV, and the scre
   await backToJobs();
 });
 
-test('says when the page has no form, and scans again', async () => {
+const guide = () => page.locator('.guide');
+
+test('says what a page without a form is, and reads the next page by itself', async () => {
   const job = await autofill('Management Accountant');
   // It looks for a while first: forms are often drawn late.
-  await expect(page.getByRole('heading', { name: 'No application form on this page' })).toBeVisible({
-    timeout: 10_000,
-  });
+  await expect(guide()).toContainText('Job ad', { timeout: 10_000 });
+  await expect(guide().getByRole('button', { name: 'Apply for this job ›' })).toBeVisible();
   await shot('no-form');
+  // The person goes on to the form: the panel follows without being asked.
   await job.goto(job.url().replace('no-form.html', 'greenhouse.html'));
-  await page.getByRole('button', { name: 'Scan again' }).click();
-  await expect(page.getByText('✓ Greenhouse form found')).toBeVisible();
+  await expect(page.getByText('✓ Greenhouse form found')).toBeVisible({ timeout: 10_000 });
   // The answer saved on the first form.
   await expect(row('visa sponsorship')).toContainText('Filled');
+  await backToJobs();
+});
+
+test('follows an application to a new tab, waits out the sign-in, and fills a form no adapter knows', async () => {
+  const board = await autofill('Clerk 10');
+  await expect(guide()).toContainText('Job ad', { timeout: 10_000 });
+  // The panel presses Apply for the person; the board opens the application in a new tab, which it follows.
+  const opened = context.waitForEvent('page');
+  await guide().getByRole('button', { name: 'Apply now ›' }).click();
+  const portal = await opened;
+  await expect(portal).toHaveURL(/flow\/signin\.html$/);
+  await expect(guide()).toContainText('Sign in first', { timeout: 10_000 });
+  // Signing in is the person's: nothing is offered to press, and nothing is typed in.
+  await expect(guide().getByRole('button', { name: /›$/ })).toHaveCount(0);
+  await expect(portal.locator('#user')).toHaveValue('');
+  await shot('flow-sign-in');
+
+  await portal.locator('#user').fill('thandi@example.com');
+  await portal.locator('#pass').fill('not-a-real-password');
+  await portal.getByRole('button', { name: 'Sign in' }).click();
+  await expect(portal).toHaveURL(/flow\/apply\.html/);
+  await expect(page.getByText('✓ Application form found')).toBeVisible({ timeout: 15_000 });
+  await expect(portal.locator('#name')).toHaveValue('Thandi Nkosi');
+  await expect(portal.locator('#city')).toHaveValue('Durban');
+  await expect(row('Why do you want to work here?')).toContainText('Answer');
+  // The way on to the next step, never a submit.
+  await expect(guide().getByRole('button', { name: 'Continue ›' })).toBeVisible();
+  await shot('flow-form');
+  await portal.close();
+  await board.close();
   await backToJobs();
 });
 
@@ -442,7 +480,14 @@ test('tracks what was submitted and what was added by hand: follow-ups, status, 
   await list.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(item('Payroll Clerk')).toHaveCount(0);
   await expect(tile('applied')).toHaveText('1');
+
+  // Taken off the tracker, the job is back on the jobs list, to apply for again.
+  await item('Financial Accountant').getByRole('button').first().click();
+  await page.getByRole('button', { name: 'Delete application' }).click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(tile('applied')).toHaveText('0');
   await page.getByRole('button', { name: 'Jobs', exact: true }).click();
+  await expect(page.locator('.job-title', { hasText: 'Financial Accountant' })).toBeVisible();
 });
 
 test('fits the narrowest side panel', async () => {
@@ -452,12 +497,22 @@ test('fits the narrowest side panel', async () => {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   expect(overflow).toBe(false);
   await shot('narrow');
+  await page.getByRole('button', { name: 'I submitted — add to tracker' }).click();
+  await expect(page.getByText('✓ Added to your tracker')).toBeVisible();
   await page.getByRole('button', { name: 'Back to job' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '✓ Applied' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
   await page.getByRole('button', { name: 'Back to jobs' }).click();
   await page.getByRole('button', { name: 'Tracker' }).click();
-  await expect(page.getByRole('list', { name: 'All applications' })).toBeVisible();
+  const list = page.getByRole('list', { name: 'All applications' });
+  await expect(list).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
   await shot('tracker-narrow');
+  // Off the tracker again, for the tests that list the jobs.
+  await list.getByRole('listitem').filter({ hasText: 'Financial Accountant' }).getByRole('button').first().click();
+  await page.getByRole('button', { name: 'Delete application' }).click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(list.getByRole('listitem').filter({ hasText: 'Financial Accountant' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Jobs', exact: true }).click();
   await page.setViewportSize({ width: 400, height: 900 });
 });

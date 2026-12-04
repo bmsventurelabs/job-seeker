@@ -6,11 +6,16 @@ import {
   type CvFileResponse,
   type FormBuilder,
   type FormField,
+  fitGuide,
+  HANDS_OFF_KINDS,
+  type PageGuide,
+  type PageOutline,
   PASTED_CV_FILE_NAME,
   type Profile,
 } from '@job-crawler/contracts';
 import { cleanLabel, profileValue } from '@job-crawler/core';
-import type { FileValue, FillReport, FillValue, PageField, PageRequest, PageScan } from './page';
+import type { ActReport, FileValue, FillReport, FillValue, PageField, PageRequest, PageScan } from './page';
+import { localGuide, scrubOutline } from './page-guide';
 
 // filled: from the profile, a saved answer or the person. ai: the form-filler's draft, to review.
 // needs_you: a required question still to answer. left: the person's to fill on the page.
@@ -47,12 +52,23 @@ export interface FormView {
   runId: string | null;
   rows: AutofillRow[];
   question: FormField | null;
+  /** What the page guide made of the page, when it was asked: a pop-up over the form, or a form no adapter knows. */
+  guide: PageGuide | null;
+}
+
+export interface NoFormView {
+  status: 'no_form';
+  tabId: number;
+  frameId: number;
+  /** The origin of a form builder's frame the extension may not read yet. */
+  embedded: string | null;
+  /** What this page is instead, and the way on. */
+  guide: PageGuide | null;
 }
 
 export type AutofillView =
   | FormView
-  /** `embedded`: the origin of a form builder's frame the extension may not read yet. */
-  | { status: 'no_form'; embedded: string | null }
+  | NoFormView
   /** The extension may not read this page. */
   | { status: 'no_access' };
 
@@ -68,6 +84,10 @@ export interface AutofillDeps {
   answerAutofill(input: { runId: string; answer: string; save: boolean }): Promise<AutofillStep>;
   saveAnswer(input: { profileId: string; question: string; answer: string }): Promise<void>;
   saveCoverLetter(input: { profileId: string; jobId: string; text: string }): Promise<void>;
+  /** The page guide's reading of an outline, from the api. */
+  guide(outline: PageOutline): Promise<PageGuide>;
+  /** Opens a link the page meant for a new tab, next to the one it was on → the new tab's id. */
+  openTab(url: string, openerTabId: number): Promise<number>;
   sleep(ms: number): Promise<void>;
 }
 
@@ -142,85 +162,158 @@ export function createAutofill(deps: AutofillDeps) {
     return empty ? ({ found: empty } as const) : ({ found: null, embedded } as const);
   }
 
+  /**
+   * The page guide's reading of the page in this frame: the api's, from an outline without the person's details in it,
+   * or the page's own signs when the api can't say. Null when the page won't give an outline.
+   */
+  async function readPage(tabId: number, frameId: number, profile: Profile) {
+    const outline = await deps
+      .ask<PageOutline | null>(tabId, frameId, { type: 'jobcrawler.outline' })
+      .catch(() => null);
+    if (!outline) return null;
+    const { fullName, email, phone } = profile.data.basics;
+    try {
+      return { guide: fitGuide(await deps.guide(scrubOutline(outline, [fullName, email, phone])), outline), ai: true };
+    } catch {
+      return { guide: localGuide(outline), ai: false };
+    }
+  }
+
+  /** Fills a form found on the page: the profile's values and the CV, then the workflow's answers to the rest. */
+  async function fillForm(
+    { tabId, frameId, profileId, jobId }: { tabId: number; frameId: number; profileId: string; jobId: string | null },
+    scan: Extract<PageScan, { form: true }>,
+    profile: Profile,
+    guide: PageGuide | null,
+  ): Promise<FormView> {
+    const rows: AutofillRow[] = scan.fields.map((field) => ({
+      fieldId: field.id,
+      label: cleanLabel(field.label),
+      status: 'needs_you',
+      note: null,
+      cover: field.plan === 'cover' ? (field.kind === 'file' ? 'file' : 'text') : null,
+      field: null,
+      value: null,
+    }));
+    const row = (fieldId: string) => rows.find((r) => r.fieldId === fieldId)!;
+    const values: FillValue[] = [];
+    const questions: PageField[] = [];
+    let cv: FileValue | null = null;
+
+    for (const field of scan.fields) {
+      if (field.plan === 'left' || field.plan === 'cover') row(field.id).status = 'left';
+      else if (field.plan === 'done') row(field.id).status = 'filled';
+      else if (field.plan === 'question') questions.push(field);
+      else if (field.plan === 'profile') {
+        const value = field.key && profileValue(field.key, profile.data);
+        if (value) values.push({ fieldId: field.id, value });
+        // What the profile lacks is the workflow's to ask, like any question.
+        else questions.push(field);
+      } else if (field.plan === 'cv') {
+        if (cv || !profile.cvFileName || profile.cvFileName === PASTED_CV_FILE_NAME) {
+          row(field.id).status = 'left';
+          continue;
+        }
+        try {
+          const file = await deps.cvFile(profileId);
+          cv = { fieldId: field.id, name: file.fileName, base64: bytesToBase64(await deps.fetchBytes(file.url)) };
+        } catch {
+          row(field.id).status = 'left';
+        }
+      }
+    }
+
+    const report =
+      values.length || cv
+        ? ((await deps.ask<FillReport | null>(tabId, frameId, {
+            type: 'jobcrawler.fill',
+            values,
+            files: cv ? [cv] : [],
+          })) ?? {})
+        : {};
+    for (const { fieldId } of values) row(fieldId).status = report[fieldId] ? 'filled' : 'left';
+    if (cv) {
+      const cvRow = row(cv.fieldId);
+      cvRow.status = report[cv.fieldId] ? 'filled' : 'left';
+      if (report[cv.fieldId]) cvRow.note = cv.name;
+    }
+
+    const view: FormView = {
+      status: 'form',
+      tabId,
+      frameId,
+      builder: scan.builder,
+      profileId,
+      runId: null,
+      rows,
+      question: null,
+      guide,
+    };
+    for (const field of questions) row(field.id).field = toFormField(field);
+    if (questions.length === 0) return view;
+    return applyStep(view, await deps.startAutofill({ profileId, jobId, fields: questions.map(toFormField) }));
+  }
+
   return {
-    async start({ tabId, profileId, jobId }: { tabId: number; profileId: string; jobId: string | null }) {
+    async start({
+      tabId,
+      profileId,
+      jobId,
+    }: {
+      tabId: number;
+      profileId: string;
+      jobId: string | null;
+    }): Promise<AutofillView> {
       await deps.waitForLoad(tabId);
       let frames: number[];
       try {
         frames = await deps.inject(tabId);
       } catch {
-        return { status: 'no_access' } satisfies AutofillView;
+        return { status: 'no_access' };
       }
       const result = await findForm(tabId, frames);
-      if (!result.found) return { status: 'no_form', embedded: result.embedded } satisfies AutofillView;
-      const { frameId, scan } = result.found;
-
+      const found = result.found;
+      const at = { tabId, profileId, jobId };
       const profile = await deps.getProfile(profileId);
-      const rows: AutofillRow[] = scan.fields.map((field) => ({
-        fieldId: field.id,
-        label: cleanLabel(field.label),
-        status: 'needs_you',
-        note: null,
-        cover: field.plan === 'cover' ? (field.kind === 'file' ? 'file' : 'text') : null,
-        field: null,
-        value: null,
-      }));
-      const row = (fieldId: string) => rows.find((r) => r.fieldId === fieldId)!;
-      const values: FillValue[] = [];
-      const questions: PageField[] = [];
-      let cv: FileValue | null = null;
-
-      for (const field of scan.fields) {
-        if (field.plan === 'left' || field.plan === 'cover') row(field.id).status = 'left';
-        else if (field.plan === 'done') row(field.id).status = 'filled';
-        else if (field.plan === 'question') questions.push(field);
-        else if (field.plan === 'profile') {
-          const value = field.key && profileValue(field.key, profile.data);
-          if (value) values.push({ fieldId: field.id, value });
-          // What the profile lacks is the workflow's to ask, like any question.
-          else questions.push(field);
-        } else if (field.plan === 'cv') {
-          if (cv || !profile.cvFileName || profile.cvFileName === PASTED_CV_FILE_NAME) {
-            row(field.id).status = 'left';
-            continue;
-          }
-          try {
-            const file = await deps.cvFile(profileId);
-            cv = { fieldId: field.id, name: file.fileName, base64: bytesToBase64(await deps.fetchBytes(file.url)) };
-          } catch {
-            row(field.id).status = 'left';
-          }
-        }
+      // A form builder's adapter knows its form: the guide is asked only about a pop-up in front of it.
+      if (found && found.scan.builder !== 'generic') {
+        const read = found.scan.dialog ? await readPage(tabId, found.frameId, profile) : null;
+        return fillForm({ ...at, frameId: found.frameId }, found.scan, profile, read?.guide ?? null);
       }
 
-      const report =
-        values.length || cv
-          ? ((await deps.ask<FillReport | null>(tabId, frameId, {
-              type: 'jobcrawler.fill',
-              values,
-              files: cv ? [cv] : [],
-            })) ?? {})
-          : {};
-      for (const { fieldId } of values) row(fieldId).status = report[fieldId] ? 'filled' : 'left';
-      if (cv) {
-        const cvRow = row(cv.fieldId);
-        cvRow.status = report[cv.fieldId] ? 'filled' : 'left';
-        if (report[cv.fieldId]) cvRow.note = cv.name;
-      }
-
-      const view: FormView = {
-        status: 'form',
+      const frameId = found?.frameId ?? (frames.includes(0) ? 0 : (frames[0] ?? 0));
+      const read = await readPage(tabId, frameId, profile);
+      const noForm: NoFormView = {
+        status: 'no_form',
         tabId,
         frameId,
-        builder: scan.builder,
-        profileId,
-        runId: null,
-        rows,
-        question: null,
+        embedded: result.found ? null : result.embedded,
+        guide: read?.guide ?? null,
       };
-      for (const field of questions) row(field.id).field = toFormField(field);
-      if (questions.length === 0) return view;
-      return applyStep(view, await deps.startAutofill({ profileId, jobId, fields: questions.map(toFormField) }));
+      if (!read) return found ? fillForm({ ...at, frameId }, found.scan, profile, null) : noForm;
+      const { guide, ai } = read;
+      // Signing in, making an account, a test: the person's own, whatever fields the page has.
+      if (HANDS_OFF_KINDS.includes(guide.kind)) return noForm;
+      // The guide's reading of the fields, when the api gave one; the generic adapter's own, when it found a form.
+      if (ai && guide.fields.some((field) => field.use !== 'left')) {
+        const scan = await deps
+          .ask<PageScan | null>(tabId, frameId, { type: 'jobcrawler.scan', guide: guide.fields })
+          .catch(() => null);
+        if (scan?.form && scan.fields.length) return fillForm({ ...at, frameId }, scan, profile, guide);
+      }
+      return found ? fillForm({ ...at, frameId }, found.scan, profile, guide) : noForm;
+    },
+
+    /**
+     * Presses the button or link the person chose from the guide. A link meant for a new tab opens in one → the tab the
+     * flow is on now. `done` false: it isn't on the page any more.
+     */
+    async act({ tabId, frameId, ref }: { tabId: number; frameId: number; ref: string }) {
+      const report = await deps
+        .ask<ActReport | null>(tabId, frameId, { type: 'jobcrawler.act', ref })
+        .catch(() => null);
+      if (!report?.done) return { tabId, done: false };
+      return { tabId: report.open ? await deps.openTab(report.open, tabId) : tabId, done: true };
     },
 
     async answer({ view, answer, save }: { view: FormView; answer: string; save: boolean }): Promise<FormView> {

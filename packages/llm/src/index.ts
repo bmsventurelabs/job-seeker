@@ -2,6 +2,7 @@
 
 export * from './cv-parser';
 export * from './form-filler';
+export * from './page-guide';
 export * from './writer';
 export * from './job-scorer';
 export * from './web-job-reader';

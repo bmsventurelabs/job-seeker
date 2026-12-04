@@ -15,7 +15,7 @@ import { Router } from 'express';
 import { takeAllowance } from '../billing/limits';
 import { HttpError } from '../errors';
 
-const { jobFeedback, jobs, jobScores, profiles } = schema;
+const { applications, jobFeedback, jobs, jobScores, profiles } = schema;
 
 const noProfile = () => new HttpError(404, 'not_found', 'No such profile');
 const noJob = () => new HttpError(404, 'not_found', 'No such job');
@@ -65,6 +65,7 @@ export function jobRoutes({ db, sendJob, now = () => new Date() }: JobDeps): Rou
     const oldest = new Date(now().getTime() - MAX_JOB_AGE_DAYS * 86_400_000).toISOString();
     // Not for me is gone from the list. A job that has closed goes too, unless the person saved it.
     // So do the sources switched off in settings, and jobs older than the person wants to see, unless saved.
+    // A job they have applied for lives in the tracker instead, so it isn't applied for twice.
     const visible = and(
       eq(jobScores.profileId, profileId),
       sql`(${jobFeedback.action} is null or ${saved})`,
@@ -73,6 +74,7 @@ export function jobRoutes({ db, sendJob, now = () => new Date() }: JobDeps): Rou
       sql`(${saved} or ${jobs.createdAt} > ${newest}::timestamptz)`,
       sources.length ? inArray(jobs.source, sources) : sql`false`,
       or(isNull(jobs.addedBy), eq(jobs.addedBy, userId)),
+      sql`not exists (select 1 from ${applications} where ${applications.userId} = ${userId} and ${applications.jobId} = ${jobs.id})`,
     );
     const from = () =>
       db
@@ -147,10 +149,12 @@ export function jobRoutes({ db, sendJob, now = () => new Date() }: JobDeps): Rou
         reasons: jobScores.reasons,
         missingKeywords: jobScores.missingKeywords,
         feedback: jobFeedback.action,
+        appliedOn: applications.appliedAt,
       })
       .from(jobs)
       .leftJoin(jobScores, and(eq(jobScores.profileId, profileId), eq(jobScores.jobId, jobs.id)))
       .leftJoin(jobFeedback, and(eq(jobFeedback.profileId, profileId), eq(jobFeedback.jobId, jobs.id)))
+      .leftJoin(applications, and(eq(applications.userId, req.auth!.userId), eq(applications.jobId, jobs.id)))
       .where(and(eq(jobs.id, jobId), or(isNull(jobs.addedBy), eq(jobs.addedBy, req.auth!.userId))));
     if (!row) throw noJob();
     const body: JobDetail = {

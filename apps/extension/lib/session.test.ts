@@ -137,6 +137,7 @@ describe('session', () => {
       reasons: ['Ten years of bookkeeping'],
       missingKeywords: [],
       feedback: null,
+      appliedOn: null,
     };
 
     function signedIn(handle: (path: string, init: RequestInit) => Response | undefined) {

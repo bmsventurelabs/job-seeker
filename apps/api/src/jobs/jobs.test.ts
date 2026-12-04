@@ -13,7 +13,7 @@ import { AccessTokens } from '../auth/tokens';
 const available = await postgresAvailable();
 const SECRET = 'x'.repeat(32);
 const PUBLIC_URL = 'http://api.test';
-const { jobFeedback, jobs, jobScores, profiles, users } = schema;
+const { applications, jobFeedback, jobs, jobScores, profiles, users } = schema;
 
 describe.skipIf(!available)('jobs routes (Postgres)', () => {
   let testDb: TestDatabase;
@@ -64,7 +64,7 @@ describe.skipIf(!available)('jobs routes (Postgres)', () => {
         },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
-    return { profileId: profile!.id, call };
+    return { userId: user!.id, profileId: profile!.id, call };
   }
 
   async function addJob(over: { title?: string; lastSeenAt?: Date; description?: string } = {}) {
@@ -158,6 +158,37 @@ describe.skipIf(!available)('jobs routes (Postgres)', () => {
     const list = await listOf(call, profileId);
     expect(list.jobs.map((job) => job.id).sort()).toEqual([closedSaved, open].sort());
     expect(list.counts.all).toBe(2);
+  });
+
+  it('moves a job applied for to the tracker, and says so on the job', async () => {
+    const me = await signIn();
+    const someoneElse = await signIn();
+    const applied = await addJob();
+    const appliedSaved = await addJob();
+    const open = await addJob();
+    for (const id of [applied, appliedSaved, open]) {
+      await addScore(me.profileId, id, 80);
+      await addScore(someoneElse.profileId, id, 80);
+    }
+    await me.call('PUT', `/profiles/${me.profileId}/jobs/${appliedSaved}/feedback`, { action: 'saved' });
+    for (const jobId of [applied, appliedSaved]) {
+      await database.db
+        .insert(applications)
+        .values({ userId: me.userId, jobId, title: 'Bookkeeper', company: 'Bluegum', appliedAt: '2026-12-04' });
+    }
+
+    const list = await listOf(me.call, me.profileId);
+    expect(list.jobs.map((job) => job.id)).toEqual([open]);
+    expect(list.counts).toEqual({ all: 1, high: 1, saved: 0 });
+    const detail = await me.call('GET', `/profiles/${me.profileId}/jobs/${applied}`);
+    expect(JobDetail.parse(await detail.json()).appliedOn).toBe('2026-12-04');
+    const fresh = await me.call('GET', `/profiles/${me.profileId}/jobs/${open}`);
+    expect(JobDetail.parse(await fresh.json()).appliedOn).toBeNull();
+
+    // Someone else applying changes nothing for anyone else.
+    expect((await listOf(someoneElse.call, someoneElse.profileId)).counts.all).toBe(3);
+    const theirs = await someoneElse.call('GET', `/profiles/${someoneElse.profileId}/jobs/${applied}`);
+    expect(JobDetail.parse(await theirs.json()).appliedOn).toBeNull();
   });
 
   it('shows a job in full, with its score and feedback', async () => {

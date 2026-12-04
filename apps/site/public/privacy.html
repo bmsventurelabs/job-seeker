@@ -148,10 +148,14 @@
           </tr>
           <tr>
             <td>
-              The job page on your tab, only when you press Autofill or “Save job from this tab” on it: the form’s
-              fields and the job description
+              The job page on your tab, only when you press Autofill or “Save job from this tab” on it, and the pages of
+              the application it leads you through: the form’s fields, the page’s headings and buttons, and the job
+              description
             </td>
-            <td>To fill in that form, or to add that job to your list. We don’t read other pages or your browsing history.</td>
+            <td>
+              To fill in that form, to say what each page of the application is and press its way on for you (never
+              Submit), or to add that job to your list. We don’t read other pages or your browsing history.
+            </td>
           </tr>
           <tr>
             <td>Technical logs: errors, with ids such as your account id, but never the text of a CV, a profile or an answer</td>
@@ -178,7 +182,9 @@
       <ul>
         <li>
           <strong>OpenRouter</strong>, in the United States, passes the text each task needs to the AI models that do
-          it: your CV and profile, job descriptions, and the questions on a form you are filling in. Claude, made by
+          it: your CV and profile, job descriptions, the questions on a form you are filling in, and an outline of an
+          application page (its labels, headings and buttons, with your name, email address and phone number taken out,
+          and never what is typed into it). Claude, made by
           Anthropic, reads and writes; another model turns your profile and job descriptions into numbers for matching.
           We send this text only to providers that keep none of it once they have answered and don’t train on it, and a
           request is refused rather than sent anywhere else.
@@ -221,8 +227,9 @@
         </li>
         <li><strong>Alarms and notifications</strong>: an hourly check for new jobs over your alert score, and follow-ups due.</li>
         <li>
-          <strong>Access to sites</strong>: asked for one site at a time when you use Autofill, or for all sites if you turn
-          on “Pages I visit” in Settings. You can take it back in Chrome at any time.
+          <strong>Access to sites</strong>: asked for one site at a time when you use Autofill, and for the next site when
+          an application moves on to one (or for all sites, when Job Crawler can’t tell which), or for all sites if you
+          turn on “Pages I visit” in Settings. You can take it back in Chrome at any time.
         </li>
       </ul>
 

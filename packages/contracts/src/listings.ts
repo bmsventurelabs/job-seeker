@@ -92,6 +92,8 @@ export const JobDetail = z.object({
   reasons: z.array(z.string()),
   missingKeywords: z.array(z.string()),
   feedback: JobFeedbackAction.nullable(),
+  /** The day the person added it to their tracker as applied for, or null: once applied, it's not applied for again. */
+  appliedOn: z.iso.date().nullable(),
 });
 export type JobDetail = z.infer<typeof JobDetail>;
 

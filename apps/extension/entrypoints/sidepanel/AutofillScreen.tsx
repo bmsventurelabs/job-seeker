@@ -2,13 +2,23 @@
 // field's state, and the question the workflow is waiting on. The person reviews and presses Submit on the page.
 // Where the form asks for a cover letter, a card writes one for the job to review and edit first (the mockup has no
 // such card). Once the person has submitted on the page, "I submitted" adds the application to the tracker.
-import { type FormBuilder, type FormField, hasAnswerGap, MAX_COVER_LETTER_CHARS } from '@job-crawler/contracts';
+// An application is often several pages, sites and tabs deep: the panel follows the flow to each new page and tab and
+// reads it again, and the page guide says what each page is and offers to press the way on (never Submit).
+import {
+  type FormBuilder,
+  type FormField,
+  hasAnswerGap,
+  MAX_COVER_LETTER_CHARS,
+  type PageGuide,
+  type PageKind,
+} from '@job-crawler/contracts';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { browser } from 'wxt/browser';
 import { ask } from '@/lib/ask';
 import { type AutofillView, editable, type FormView, progress, type RowStatus } from '@/lib/autofill';
 import type { PageChanged } from '@/lib/page';
 import { BackIcon, isLimit, Notice, type Problem, ProblemLine, problemText, SearchIcon } from './parts';
+import { ANY_SITE } from './SettingsScreen';
 
 const BUILDERS: Record<FormBuilder, string> = {
   greenhouse: 'Greenhouse',
@@ -28,6 +38,20 @@ const STATUS: Record<RowStatus, string> = {
 };
 /** Up to this many options show as buttons; more, as a list. */
 const MAX_BUTTONS = 6;
+/** After the panel presses a button that doesn't load a new page (a pop-up closing), the page is read again. */
+const AFTER_ACT_MS = 1500;
+const KINDS: Record<PageKind, string> = {
+  application: 'Application form',
+  job_ad: 'Job ad',
+  sign_in: 'Sign in first',
+  create_account: 'Account needed',
+  gate: 'Something in the way',
+  profile: 'Site profile',
+  assessment: 'Test or interview',
+  review: 'Last check',
+  done: 'Applied',
+  other: 'Not the form yet',
+};
 
 export interface AutofillJob {
   id: string;
@@ -39,21 +63,41 @@ export interface AutofillJob {
 interface AutofillScreenProps {
   profileId: string;
   job: AutofillJob;
+  /** The tab the job page opened in; the flow can move on to others. */
   tabId: number;
   onBack(): void;
+  /** In the tracker now, applied for on this day. */
+  onApplied?(appliedOn: string): void;
   onSignedOut(): void;
 }
 
-/** Asks for a site; Chrome shows its prompt only the first time. Needs the click that called it. */
-const allow = (origin: string) => browser.permissions.request({ origins: [`${origin}/*`] }).catch(() => false);
+/**
+ * Asks for a site, or for every site when the page's is unknown; Chrome shows its prompt only the first time. Needs the
+ * click that called it.
+ */
+const allow = (origin: string | 'all') =>
+  browser.permissions.request(origin === 'all' ? ANY_SITE : { origins: [`${origin}/*`] }).catch(() => false);
 
-export function AutofillScreen({ profileId, job, tabId, onBack, onSignedOut }: AutofillScreenProps) {
+export function AutofillScreen({
+  profileId,
+  job,
+  tabId: firstTab,
+  onBack,
+  onApplied,
+  onSignedOut,
+}: AutofillScreenProps) {
   const [view, setView] = useState<AutofillView | undefined>(undefined);
   const [error, setError] = useState<Problem>('');
   const [busy, setBusy] = useState(true);
   // One scan at a time; a page that moves on during one is scanned once it ends.
   const scanning = useRef(false);
   const again = useRef(false);
+  // The tab the flow is on, and the site it was headed to when the panel opened it: for asking to be allowed there.
+  const tab = useRef(firstTab);
+  const headedTo = useRef<string | null>(null);
+  // A page started loading in the tab since the last one finished.
+  const navigating = useRef(false);
+  const afterAct = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   /**
    * The page's form, read and filled; null when a scan is already running. `queue`: the page has changed since that
@@ -69,12 +113,12 @@ export function AutofillScreen({ profileId, job, tabId, onBack, onSignedOut }: A
       let reply;
       do {
         again.current = false;
-        reply = await ask('autofill.start', { profileId, jobId: job.id, tabId });
+        reply = await ask('autofill.start', { profileId, jobId: job.id, tabId: tab.current });
       } while (again.current);
       scanning.current = false;
       return reply;
     },
-    [profileId, job.id, tabId],
+    [profileId, job.id],
   );
 
   const scan = useCallback(
@@ -95,20 +139,93 @@ export function AutofillScreen({ profileId, job, tabId, onBack, onSignedOut }: A
     void scan();
   }, [scan]);
 
-  // A form shown a page at a time (Workday): each new page the person continues to is read and filled in turn.
+  /** The page in front is a new one: read it, once any scan running now ends. */
+  const moved = useCallback(() => {
+    clearTimeout(afterAct.current);
+    setBusy(true);
+    setView(undefined);
+    void scan(true);
+  }, [scan]);
+
+  /** The flow went on to another tab: the panel goes with it. `host`: where the panel sent it, when it did. */
+  const follow = useCallback(
+    (tabId: number, host: string | null) => {
+      if (tabId === tab.current) return;
+      tab.current = tabId;
+      headedTo.current = host;
+      navigating.current = false;
+      moved();
+    },
+    [moved],
+  );
+
   useEffect(() => {
-    const listener = (message: PageChanged, sender: { tab?: { id?: number } }) => {
-      if (message?.type !== 'jobcrawler.page-changed' || sender.tab?.id !== tabId) return false;
-      setBusy(true);
-      setView(undefined);
-      void scan(true);
+    // A form shown a page at a time (Workday), or a site drawn by scripts: the content script says the page moved on.
+    const changed = (message: PageChanged, sender: { tab?: { id?: number } }) => {
+      if (message?.type !== 'jobcrawler.page-changed' || sender.tab?.id !== tab.current) return false;
+      moved();
       return false;
     };
-    browser.runtime.onMessage.addListener(listener);
-    return () => browser.runtime.onMessage.removeListener(listener);
-  }, [scan, tabId]);
+    // A page loaded in the tab: the next step, a sign-in done, or a redirect to another site. A scan running now waits
+    // for the load itself.
+    const updated = (tabId: number, info: { status?: string }) => {
+      if (tabId !== tab.current) return;
+      if (info.status === 'loading') {
+        navigating.current = true;
+        clearTimeout(afterAct.current);
+      } else if (info.status === 'complete' && navigating.current) {
+        navigating.current = false;
+        if (!scanning.current) moved();
+      }
+    };
+    // "Apply" opened the application in a new tab.
+    const created = (opened: { id?: number; openerTabId?: number }) => {
+      if (opened.id !== undefined && opened.openerTabId === tab.current) follow(opened.id, null);
+    };
+    browser.runtime.onMessage.addListener(changed);
+    browser.tabs.onUpdated.addListener(updated);
+    browser.tabs.onCreated.addListener(created);
+    return () => {
+      browser.runtime.onMessage.removeListener(changed);
+      browser.tabs.onUpdated.removeListener(updated);
+      browser.tabs.onCreated.removeListener(created);
+      clearTimeout(afterAct.current);
+    };
+  }, [moved, follow]);
 
-  async function scanAgain(origin?: string) {
+  /**
+   * Presses the guide's way on for the person. A link to another site asks to be allowed there first (the click lets
+   * Chrome ask); the page opens either way.
+   */
+  async function goOn(frameId: number, next: NonNullable<PageGuide['next']>) {
+    setError('');
+    if (next.opensHost && !(await allow(`https://${next.opensHost}`))) {
+      setError(`Job Crawler can only help on ${next.opensHost} once you allow it there.`);
+    }
+    setBusy(true);
+    const reply = await ask('autofill.act', { tabId: tab.current, frameId, ref: next.ref });
+    if (!reply.ok) {
+      setBusy(false);
+      if (reply.code === 'signed_out') onSignedOut();
+      else setError(reply.message);
+    } else if (!reply.data.done) {
+      setBusy(false);
+      setError('That button isn’t on the page any more. Scan again.');
+    } else if (reply.data.tabId !== tab.current) follow(reply.data.tabId, next.opensHost);
+    else {
+      headedTo.current = next.opensHost ?? headedTo.current;
+      // A new page loading reads itself; a pop-up closing doesn't load one.
+      afterAct.current = setTimeout(() => {
+        if (!scanning.current) moved();
+      }, AFTER_ACT_MS);
+    }
+  }
+
+  /** The site to ask for when the page can't be read: where the flow was headed, or the job's own; all when unknown. */
+  const askFor = (): string | 'all' =>
+    headedTo.current ? `https://${headedTo.current}` : tab.current === firstTab ? new URL(job.applyUrl).origin : 'all';
+
+  async function scanAgain(origin?: string | 'all') {
     // The click is what lets Chrome ask, so the permission comes before anything else.
     if (origin && !(await allow(origin))) {
       setError('Job Crawler can only fill the form once you allow it on that site.');
@@ -136,8 +253,10 @@ export function AutofillScreen({ profileId, job, tabId, onBack, onSignedOut }: A
     setTracked('saving');
     setError('');
     const reply = await ask('applications.create', { jobId: job.id, profileId });
-    if (reply.ok) setTracked('yes');
-    else {
+    if (reply.ok) {
+      setTracked('yes');
+      onApplied?.(reply.data.appliedAt);
+    } else {
       setTracked('no');
       if (reply.code === 'signed_out') onSignedOut();
       else setError(reply.message);
@@ -197,27 +316,39 @@ export function AutofillScreen({ profileId, job, tabId, onBack, onSignedOut }: A
             <Notice>Looking for the application form…</Notice>
           )
         ) : view.status === 'form' ? (
-          <FormProgress
-            view={view}
+          <>
+            {view.guide && (view.guide.next || view.guide.kind !== 'application') && (
+              <GuideCard guide={view.guide} busy={busy} onNext={(next) => void goOn(view.frameId, next)} />
+            )}
+            <FormProgress
+              view={view}
+              busy={busy}
+              onAnswer={(value, save) => void answer(view, value, save)}
+              onPut={(fieldId, value, save) => void put(view, fieldId, value, save)}
+              onSuggest={suggest}
+              cover={
+                view.rows.some((row) => row.cover) && (
+                  <CoverLetterCard
+                    profileId={profileId}
+                    jobId={job.id}
+                    busy={busy}
+                    used={view.rows.some((row) => row.cover && row.status === 'filled')}
+                    onUse={(text) => void putLetter(view, text)}
+                    onSignedOut={onSignedOut}
+                  />
+                )
+              }
+            />
+          </>
+        ) : view.status === 'no_form' && view.guide && !view.embedded ? (
+          <GuideCard
+            guide={view.guide}
             busy={busy}
-            onAnswer={(value, save) => void answer(view, value, save)}
-            onPut={(fieldId, value, save) => void put(view, fieldId, value, save)}
-            onSuggest={suggest}
-            cover={
-              view.rows.some((row) => row.cover) && (
-                <CoverLetterCard
-                  profileId={profileId}
-                  jobId={job.id}
-                  busy={busy}
-                  used={view.rows.some((row) => row.cover && row.status === 'filled')}
-                  onUse={(text) => void putLetter(view, text)}
-                  onSignedOut={onSignedOut}
-                />
-              )
-            }
+            onNext={(next) => void goOn(view.frameId, next)}
+            onScan={() => void scanAgain()}
           />
         ) : (
-          <NoForm view={view} busy={busy} applyOrigin={new URL(job.applyUrl).origin} onScan={scanAgain} />
+          <NoForm view={view} busy={busy} askFor={askFor} onScan={scanAgain} />
         )}
       </main>
       <div className="detail-foot">
@@ -231,7 +362,7 @@ export function AutofillScreen({ profileId, job, tabId, onBack, onSignedOut }: A
           </button>
         )}
         <p className="small muted center">
-          {view?.status === 'form' && (view.builder === 'workday' || view.builder === 'pnet')
+          {view?.status === 'form' && (view.builder === 'workday' || view.builder === 'pnet' || view.guide?.next)
             ? 'Review each page, then continue on the page. Job Crawler fills the next one.'
             : 'Review, then submit on the page.'}
         </p>
@@ -541,15 +672,72 @@ function Question({
   );
 }
 
+interface GuideCardProps {
+  guide: PageGuide;
+  busy: boolean;
+  onNext(next: NonNullable<PageGuide['next']>): void;
+  /** On a page with no form: look again once the person has done their part. */
+  onScan?(): void;
+}
+
+/** What the page guide made of this page, and the way on: a button the panel presses on the page for the person. */
+function GuideCard({ guide, busy, onNext, onScan }: GuideCardProps) {
+  return (
+    <section className="panel guide" aria-labelledby="guide-kind">
+      <span className="question-kicker" id="guide-kind">
+        {KINDS[guide.kind]}
+      </span>
+      <p className="guide-message">{guide.message}</p>
+      {guide.next && (
+        <>
+          <button className="primary" disabled={busy} onClick={() => onNext(guide.next!)}>
+            {guide.next.label} ›
+          </button>
+          <p className="small muted">
+            {guide.next.opensHost
+              ? `Opens ${guide.next.opensHost}. Job Crawler follows and reads each page.`
+              : 'Job Crawler presses this on the page, then reads the next one.'}
+          </p>
+        </>
+      )}
+      {onScan && (
+        <button className={guide.next ? 'quiet' : 'secondary'} disabled={busy} onClick={onScan}>
+          Scan again
+        </button>
+      )}
+    </section>
+  );
+}
+
 interface NoFormProps {
   view: Exclude<AutofillView, FormView>;
   busy: boolean;
-  applyOrigin: string;
-  onScan(origin?: string): void;
+  /** The site to ask for when this page can't be read. */
+  askFor(): string | 'all';
+  onScan(origin?: string | 'all'): void;
 }
 
-function NoForm({ view, busy, applyOrigin, onScan }: NoFormProps) {
+function NoForm({ view, busy, askFor, onScan }: NoFormProps) {
   const embedded = view.status === 'no_form' ? view.embedded : null;
+  if (view.status === 'no_access') {
+    const site = askFor();
+    return (
+      <section className="panel no-form">
+        <div className="no-form-icon">
+          <SearchIcon />
+        </div>
+        <h2>Job Crawler can’t read this page</h2>
+        <p>
+          {site === 'all'
+            ? 'The application moved on to another site. Allow Job Crawler on the sites you apply on to keep going.'
+            : `Allow Job Crawler on ${new URL(site).host} to read and fill this page.`}
+        </p>
+        <button className="primary" disabled={busy} onClick={() => onScan(site)}>
+          Allow and scan again
+        </button>
+      </section>
+    );
+  }
   return (
     <section className="panel no-form">
       <div className="no-form-icon">
@@ -565,15 +753,9 @@ function NoForm({ view, busy, applyOrigin, onScan }: NoFormProps) {
         </>
       ) : (
         <>
-          <h2>
-            {view.status === 'no_access' ? 'Job Crawler can’t read this page' : 'No application form on this page'}
-          </h2>
+          <h2>No application form on this page</h2>
           <p>Open the application form, then scan again.</p>
-          <button
-            className="primary"
-            disabled={busy}
-            onClick={() => onScan(view.status === 'no_access' ? applyOrigin : undefined)}
-          >
+          <button className="primary" disabled={busy} onClick={() => onScan()}>
             Scan again
           </button>
         </>

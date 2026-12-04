@@ -1,5 +1,6 @@
 import {
   AutofillAnswerRequest,
+  PageGuideRequest,
   ProfileId,
   SaveAnswerRequest,
   StartAutofillRequest,
@@ -14,6 +15,7 @@ import { z } from 'zod';
 import { takeAllowance } from '../billing/limits';
 import { HttpError } from '../errors';
 import type { AutofillRuns } from '../mastra/autofill';
+import type { PageGuider } from '../mastra/page-guide';
 import type { AnswerSuggester } from '../mastra/writer';
 
 const { jobs, profiles, savedAnswers } = schema;
@@ -23,6 +25,8 @@ export interface AutofillRouteDeps {
   runs: AutofillRuns;
   /** The writer agent's suggested answers; without it (no Claude key) the person writes their own. */
   suggest?: AnswerSuggester;
+  /** What a page of an application flow is and its way on; without it the extension reads the page itself. */
+  guide?: PageGuider;
 }
 
 const RunId = z.uuid();
@@ -31,7 +35,7 @@ const RunId = z.uuid();
  * /profiles/:id/autofill and /autofill/:runId/answer. Mounted after requireAuth. Mastra's own routes can't check who
  * owns a run, so these start and resume it themselves: a run belongs to the user it was started for.
  */
-export function autofillRoutes({ db, runs, suggest }: AutofillRouteDeps): Router {
+export function autofillRoutes({ db, runs, suggest, guide }: AutofillRouteDeps): Router {
   const router = Router();
 
   /** The signed-in user's own profile, or 404. */
@@ -55,6 +59,15 @@ export function autofillRoutes({ db, runs, suggest }: AutofillRouteDeps): Router
     // A job that has gone since the list was loaded only loses the draft its description would help.
     const [job] = input.jobId ? await db.select({ id: jobs.id }).from(jobs).where(eq(jobs.id, input.jobId)) : [];
     res.json(await runs.start({ userId, profileId: profile.id, jobId: job?.id ?? null, fields: input.fields }));
+  });
+
+  // An outline of a page the extension's adapters don't know: labels and buttons, never what is typed in.
+  router.post('/page-guide', async (req, res) => {
+    const { outline } = PageGuideRequest.parse(req.body);
+    if (!guide) throw new HttpError(503, 'unavailable', 'Pages can’t be read right now.');
+    const result = await guide({ userId: req.auth!.userId, outline });
+    if (!result.ok) throw new HttpError(429, 'rate_limited', 'You’ve used today’s AI allowance. Try again tomorrow.');
+    res.json(result.guide);
   });
 
   router.post('/profiles/:id/answer-suggestion', async (req, res) => {

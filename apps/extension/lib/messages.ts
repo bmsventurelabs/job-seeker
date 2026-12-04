@@ -48,6 +48,8 @@ export interface Requests {
   'autofill.answer': FormView;
   'autofill.suggest': SuggestedAnswer;
   'autofill.put': FormView;
+  /** The tab the flow is on now, and whether the button was still there to press. */
+  'autofill.act': { tabId: number; done: boolean };
   'coverLetters.write': CoverLetter;
   'autofill.cover': FormView;
   'applications.list': ApplicationList;
@@ -104,6 +106,8 @@ export interface Inputs {
   'autofill.suggest': ProfileRef & { jobId: string | null; question: string };
   /** The person's answer to an open question, in place of what was in the field. */
   'autofill.put': { view: FormView; fieldId: string; value: string; save: boolean };
+  /** Presses the page guide's way on, for the person: never a button that submits. */
+  'autofill.act': { tabId: number; frameId: number; ref: string };
   /** The letter kept for the job, or a new one when fresh. */
   'coverLetters.write': JobRef & { fresh: boolean };
   /** Keeps the letter as the person left it, and puts it in the form's cover letter fields. */

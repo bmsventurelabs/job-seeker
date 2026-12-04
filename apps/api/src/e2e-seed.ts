@@ -155,7 +155,7 @@ export async function seedJobs(db: Db, storage: Storage, pagesUrl: string): Prom
   const cvKey = `cv/${user!.id}/${profile!.id}/cv`;
   await storage.put(cvKey, '%PDF-1.4 Thandi Nkosi, Financial Accountant', { contentType: 'application/octet-stream' });
   await db.update(profiles).set({ cvFilePath: cvKey }).where(eq(profiles.id, profile!.id));
-  // By the job's place in the seed: the named jobs, then Clerks 6 to 9 (unique as text: "Clerk 1" is in "Clerk 10").
+  // By the job's place in the seed: the named jobs, then Clerks 6 to 10 (unique as text, but for Clerk 1 in Clerk 10).
   const forms: Record<number, string> = {
     0: `${pagesUrl}/greenhouse.html`,
     1: `${pagesUrl}/lever.html`,
@@ -166,6 +166,8 @@ export async function seedJobs(db: Db, storage: Storage, pagesUrl: string): Prom
     11: `${pagesUrl}/jobs/apply/2398100/`,
     12: `${pagesUrl}/pnet.html`,
     13: `${pagesUrl}/successfactors.html`,
+    // Clerk 10: an ad that opens the application in a new tab, behind a sign-in, on a form no adapter knows.
+    14: `${pagesUrl}/flow/board.html`,
   };
 
   const now = Date.now();

@@ -5,23 +5,25 @@ import {
   Application,
   ApplicationList,
   AutofillStep,
+  Billing,
+  Checkout,
   CoverLetter,
   CvFileResponse,
   CvUploadResponse,
-  FollowUpEmail,
-  PageJobSaved,
-  Settings,
-  Billing,
-  Checkout,
-  type FormField,
   type ErrorResponse,
+  FollowUpEmail,
+  type FormField,
   JobDetail,
   JobList,
   MeResponse,
-  PRIVACY_POLICY_VERSION,
+  PageGuide,
+  PageJobSaved,
+  type PageOutline,
   PingResult,
+  PRIVACY_POLICY_VERSION,
   Profile,
   ProfileList,
+  Settings,
   SuggestedAnswer,
   TokenResponse,
 } from '@job-crawler/contracts';
@@ -274,6 +276,9 @@ export function createSession({ apiUrl, extensionId, storage, launchWebAuthFlow,
     saveAnswer: async ({ question, answer, ...profile }: ProfileRef & { question: string; answer: string }) => {
       await send('PUT', `${profilePath(profile)}/saved-answers`, { question, answer });
     },
+
+    pageGuide: async (outline: PageOutline): Promise<PageGuide> =>
+      (await send('POST', '/page-guide', { outline }, PageGuide))!,
 
     writeCoverLetter: async ({ fresh, ...job }: Inputs['coverLetters.write']): Promise<CoverLetter> =>
       (await send('POST', `${profilePath(job)}/cover-letter`, { jobId: job.jobId, fresh }, CoverLetter))!,

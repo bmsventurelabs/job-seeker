@@ -44,6 +44,12 @@ export default defineBackground(() => {
     answerAutofill: (input) => session.answerAutofill(input),
     saveAnswer: (input) => session.saveAnswer(input),
     saveCoverLetter: (input) => session.saveCoverLetter(input),
+    guide: (outline) => session.pageGuide(outline),
+    async openTab(url, openerTabId) {
+      const opener = await browser.tabs.get(openerTabId);
+      const tab = await browser.tabs.create({ url, openerTabId, index: opener.index + 1, windowId: opener.windowId });
+      return tab.id!;
+    },
     sleep,
   });
 
@@ -69,6 +75,7 @@ export default defineBackground(() => {
     'autofill.answer': (input) => autofill.answer(input),
     'autofill.suggest': (input) => session.suggestAnswer(input),
     'autofill.put': (input) => autofill.put(input),
+    'autofill.act': (input) => autofill.act(input),
     'coverLetters.write': (input) => session.writeCoverLetter(input),
     'autofill.cover': (input) => autofill.cover(input),
     'applications.list': () => session.listApplications(),

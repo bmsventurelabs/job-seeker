@@ -2,6 +2,8 @@
 // Mastra and local bucket on a throwaway database, with Google's page and the worker's CV reader stood in. "Google"
 // sends the browser straight back to the callback.
 import path from 'node:path';
+import { fitGuide, type PageGuide, type PageOutline, safeNext } from '@job-crawler/contracts';
+import { keyFromLabel } from '@job-crawler/core';
 import { createDatabase, ping } from '@job-crawler/db';
 import { createTestDatabase } from '@job-crawler/db/testing';
 import { createStorage } from '@job-crawler/storage';
@@ -36,6 +38,38 @@ const STAND_IN_FOLLOW_UP =
 const STAND_IN_LETTER = 'Dear Hiring Manager,\n\nI kept the books for four shops.\n\nKind regards,\nThandi Nkosi';
 // A suggested answer with a gap for what only the person knows, as the real writer leaves one.
 const STAND_IN_ANSWER = 'I closed the month in five days by [how you sped it up].';
+
+/** A stand-in page guide, by rule: what the real one says of the test's pages, without Claude. */
+function standInGuide(outline: PageOutline): PageGuide {
+  const kind: PageGuide['kind'] = outline.hasPassword
+    ? 'sign_in'
+    : outline.fields.length >= 2
+      ? 'application'
+      : outline.actions.some((action) => /\bapply\b/i.test(action.label))
+        ? 'job_ad'
+        : 'other';
+  const onward = kind === 'job_ad' ? /\bapply\b/i : /\b(continue|next)\b/i;
+  const next = kind === 'sign_in' ? undefined : outline.actions.find((a) => onward.test(a.label) && safeNext(a.label));
+  const message = {
+    sign_in: 'This site wants you to sign in. Sign in on the page, then Job Crawler carries on.',
+    application: 'Job Crawler filled what it could. Review the form, then continue on the page.',
+    job_ad: 'This is the job ad. Apply on the employer’s site to carry on.',
+  }[kind as string];
+  return fitGuide(
+    {
+      kind,
+      message: message ?? 'Open the application form, then scan again.',
+      next: next ? { ref: next.ref, label: '', opensHost: null } : null,
+      fields: outline.fields.map((field) => {
+        const key = keyFromLabel(field.label);
+        return key
+          ? { id: field.id, use: 'profile', key }
+          : { id: field.id, use: kind === 'application' ? 'question' : 'left', key: null };
+      }),
+    },
+    outline,
+  );
+}
 
 // PayFast's published sandbox merchant. The test posts PayFast's notification itself, signed as PayFast signs it;
 // where it comes from and PayFast's confirmation are stood in, and cancelling reaches no one.
@@ -82,7 +116,12 @@ root.use(
     },
     // No worker here: a search asked for is accepted, and nothing more happens.
     jobs: { db: database.db, sendJob: async () => null },
-    autofill: { db: database.db, runs: ai.autofill, suggest: async () => ({ ok: true, text: STAND_IN_ANSWER }) },
+    autofill: {
+      db: database.db,
+      runs: ai.autofill,
+      suggest: async () => ({ ok: true, text: STAND_IN_ANSWER }),
+      guide: async ({ outline }) => ({ ok: true, guide: standInGuide(outline) }),
+    },
     // A stand-in writer: the letter is the test's, signed as the real writer signs it.
     coverLetters: {
       db: database.db,

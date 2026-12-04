@@ -8,6 +8,7 @@ import type {
   JobFeedbackAction,
   JobSource,
   JobTier,
+  PageGuide,
   ParseStatus,
   ProfileData,
 } from '@job-crawler/contracts';
@@ -314,4 +315,14 @@ export const userSettings = pgTable('user_settings', {
     .notNull()
     .defaultNow()
     .$onUpdate(() => new Date()),
+});
+
+/**
+ * What the page guide said about a page, by a hash of the page's outline (labels and buttons, never anyone's answers):
+ * the same page of the same site costs no AI call the next time, for anyone.
+ */
+export const pageGuides = pgTable('page_guides', {
+  key: text('key').primaryKey(),
+  guide: jsonb('guide').$type<PageGuide>().notNull(),
+  createdAt: createdAt(),
 });

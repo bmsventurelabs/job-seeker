@@ -1,7 +1,21 @@
-import { type AutofillStep, EMPTY_PROFILE_DATA, type Profile } from '@job-crawler/contracts';
+import {
+  type AutofillStep,
+  EMPTY_PROFILE_DATA,
+  type PageGuide,
+  type PageOutline,
+  type Profile,
+} from '@job-crawler/contracts';
 import { describe, expect, it } from 'vitest';
-import { type AutofillDeps, bytesToBase64, createAutofill, editable, type FormView, progress } from './autofill';
-import type { FillReport, PageField, PageRequest, PageScan } from './page';
+import {
+  type AutofillDeps,
+  bytesToBase64,
+  createAutofill,
+  editable,
+  type FormView,
+  type NoFormView,
+  progress,
+} from './autofill';
+import type { ActReport, FillReport, PageField, PageRequest, PageScan } from './page';
 
 const PROFILE_ID = '11111111-1111-4111-8111-111111111111';
 const RUN_ID = '22222222-2222-4222-8222-222222222222';
@@ -48,17 +62,34 @@ const FIELDS: PageField[] = [
   field({ id: 'gender', label: 'Gender', plan: 'left', kind: 'select' }),
 ];
 
-function fakes(over: Partial<AutofillDeps> & { scans?: (PageScan | null)[][]; failFill?: string[] } = {}) {
+interface Fakes extends Partial<AutofillDeps> {
+  scans?: (PageScan | null)[][];
+  failFill?: string[];
+  /** What the page's outline is; none by default. */
+  outline?: PageOutline | null;
+  /** The scan the page guide's reading gives. */
+  guided?: PageScan | null;
+  acted?: ActReport;
+}
+
+function fakes(over: Fakes = {}) {
   const fills: Extract<PageRequest, { type: 'jobcrawler.fill' }>[] = [];
+  const asked: PageRequest[] = [];
+  const outlines: PageOutline[] = [];
+  const opened: [string, number][] = [];
   const started: Parameters<AutofillDeps['startAutofill']>[0][] = [];
   const saved: Parameters<AutofillDeps['saveCoverLetter']>[0][] = [];
   const answers: Parameters<AutofillDeps['saveAnswer']>[0][] = [];
   let scanRound = 0;
-  const scans = over.scans ?? [[{ form: true, builder: 'greenhouse', fields: FIELDS }]];
+  const scans = over.scans ?? [[{ form: true, builder: 'greenhouse', fields: FIELDS, dialog: false }]];
   const deps: AutofillDeps = {
     waitForLoad: async () => {},
     inject: async () => scans[0]!.map((_, i) => i),
     ask: async <T>(_tab: number, frameId: number, request: PageRequest) => {
+      asked.push(request);
+      if (request.type === 'jobcrawler.outline') return (over.outline ?? null) as T;
+      if (request.type === 'jobcrawler.act') return (over.acted ?? { done: true, open: null }) as T;
+      if (request.type === 'jobcrawler.scan' && request.guide) return (over.guided ?? null) as T;
       if (request.type === 'jobcrawler.scan') {
         const round = scans[Math.min(scanRound, scans.length - 1)]!;
         if (frameId === round.length - 1) scanRound++;
@@ -93,10 +124,18 @@ function fakes(over: Partial<AutofillDeps> & { scans?: (PageScan | null)[][]; fa
     }),
     saveCoverLetter: async (input) => void saved.push(input),
     saveAnswer: async (input) => void answers.push(input),
+    guide: async (outline) => {
+      outlines.push(outline);
+      throw new Error('No guide in this test');
+    },
+    openTab: async (url, opener) => {
+      opened.push([url, opener]);
+      return 9;
+    },
     sleep: async () => {},
     ...over,
   };
-  return { deps, fills, started, saved, answers };
+  return { deps, fills, started, saved, answers, asked, outlines, opened };
 }
 
 const status = (view: FormView) => Object.fromEntries(view.rows.map((row) => [row.fieldId, row.status]));
@@ -216,7 +255,7 @@ describe('autofill', () => {
         [{ form: false, embedded: null }, null],
         [
           { form: false, embedded: null },
-          { form: true, builder: 'lever', fields: FIELDS.slice(0, 2) },
+          { form: true, builder: 'lever', fields: FIELDS.slice(0, 2), dialog: false },
         ],
       ],
       startAutofill: async () => {
@@ -240,6 +279,7 @@ describe('autofill', () => {
               field({ id: 'country--country', label: 'Country*', plan: 'done', kind: 'select', required: true }),
               ...FIELDS.slice(0, 2),
             ],
+            dialog: false,
           },
         ],
       ],
@@ -254,7 +294,7 @@ describe('autofill', () => {
   });
 
   it('takes a form page with nothing to fill once it has had time to draw', async () => {
-    const { deps } = fakes({ scans: [[{ form: true, builder: 'workday', fields: [] }]] });
+    const { deps } = fakes({ scans: [[{ form: true, builder: 'workday', fields: [], dialog: false }]] });
     const view = (await createAutofill(deps).start({ tabId: 7, profileId: PROFILE_ID, jobId: null })) as FormView;
     expect(view.status).toBe('form');
     expect(view.rows).toEqual([]);
@@ -267,7 +307,9 @@ describe('autofill', () => {
       field({ id: 'cover_file', label: 'Cover Letter', plan: 'cover', kind: 'file' }),
       field({ id: 'cover_text', label: 'Cover note', plan: 'cover', kind: 'textarea' }),
     ];
-    const { deps, fills, started, saved } = fakes({ scans: [[{ form: true, builder: 'lever', fields }]] });
+    const { deps, fills, started, saved } = fakes({
+      scans: [[{ form: true, builder: 'lever', fields, dialog: false }]],
+    });
     const autofill = createAutofill(deps);
     const view = (await autofill.start({ tabId: 7, profileId: PROFILE_ID, jobId: JOB_ID })) as FormView;
     expect(started).toHaveLength(0);
@@ -294,7 +336,10 @@ describe('autofill', () => {
     const { deps } = fakes({ scans: [[{ form: false, embedded: 'https://job-boards.greenhouse.io' }]] });
     expect(await createAutofill(deps).start({ tabId: 7, profileId: PROFILE_ID, jobId: null })).toEqual({
       status: 'no_form',
+      tabId: 7,
+      frameId: 0,
       embedded: 'https://job-boards.greenhouse.io',
+      guide: null,
     });
   });
 
@@ -307,6 +352,153 @@ describe('autofill', () => {
     expect(await createAutofill(deps).start({ tabId: 7, profileId: PROFILE_ID, jobId: null })).toEqual({
       status: 'no_access',
     });
+  });
+});
+
+const outline = (over: Partial<PageOutline> = {}): PageOutline => ({
+  url: 'https://jobs.example.com/job/123',
+  title: 'Software Engineer · Example',
+  headings: ['Software Engineer', 'Welcome back, Thandi Nkosi'],
+  dialogs: [],
+  hasPassword: false,
+  hasCaptcha: false,
+  hasMedia: false,
+  fields: [],
+  actions: [
+    { ref: 'a1', label: 'Apply now', opensHost: 'apply.example.org', inDialog: false },
+    { ref: 'a2', label: 'Submit application', opensHost: null, inDialog: false },
+  ],
+  ...over,
+});
+
+const NO_FORM: PageScan = { form: false, embedded: null };
+
+describe('the page guide in autofill', () => {
+  it('asks about a page with no form, without the person in it, and offers the way on', async () => {
+    const guide: PageGuide = {
+      kind: 'job_ad',
+      message: 'This is the ad. Apply on the employer’s site.',
+      next: { ref: 'a1', label: 'whatever the AI said', opensHost: null },
+      fields: [],
+    };
+    const { deps, outlines } = fakes({
+      scans: [[NO_FORM]],
+      outline: outline(),
+      guide: async (o) => (outlines.push(o), guide),
+    });
+    const view = (await createAutofill(deps).start({ tabId: 7, profileId: PROFILE_ID, jobId: null })) as NoFormView;
+    expect(outlines[0]!.headings).toEqual(['Software Engineer', 'Welcome back, [you]']);
+    expect(view).toMatchObject({ status: 'no_form', tabId: 7, frameId: 0, embedded: null });
+    // The label and host are the page's own, not the AI's.
+    expect(view.guide).toMatchObject({
+      kind: 'job_ad',
+      next: { ref: 'a1', label: 'Apply now', opensHost: 'apply.example.org' },
+    });
+  });
+
+  it('never offers to press a button that submits, whatever the guide says', async () => {
+    const { deps } = fakes({
+      scans: [[NO_FORM]],
+      outline: outline(),
+      guide: async () => ({
+        kind: 'review',
+        message: 'Send it.',
+        next: { ref: 'a2', label: 'Next', opensHost: null },
+        fields: [],
+      }),
+    });
+    const view = (await createAutofill(deps).start({ tabId: 7, profileId: PROFILE_ID, jobId: null })) as NoFormView;
+    expect(view.guide!.next).toBeNull();
+  });
+
+  it('fills a form no adapter knows the way the guide reads it', async () => {
+    const fields = [
+      field({ id: '#role', label: 'Job title / role', plan: 'profile', key: 'currentTitle' }),
+      field({ id: '#why', label: 'Why this job?', plan: 'question', kind: 'textarea' }),
+    ];
+    const guide: PageGuide = {
+      kind: 'profile',
+      message: 'Complete your profile on this site.',
+      next: { ref: 'a3', label: 'Save and continue', opensHost: null },
+      fields: [
+        { id: '#role', use: 'profile', key: 'currentTitle' },
+        { id: '#why', use: 'question', key: null },
+      ],
+    };
+    const { deps, asked } = fakes({
+      scans: [[NO_FORM]],
+      outline: outline({
+        fields: fields.map(({ id, label, kind }) => ({ id, label, kind, required: false, options: [], filled: false })),
+        actions: [{ ref: 'a3', label: 'Save and continue', opensHost: null, inDialog: false }],
+      }),
+      guide: async () => guide,
+      guided: { form: true, builder: 'generic', fields, dialog: false },
+    });
+    const view = (await createAutofill(deps).start({ tabId: 7, profileId: PROFILE_ID, jobId: null })) as FormView;
+    expect(asked).toContainEqual({ type: 'jobcrawler.scan', guide: guide.fields });
+    expect(view).toMatchObject({ status: 'form', builder: 'generic', guide: { kind: 'profile' } });
+    expect(view.guide!.next).toEqual({ ref: 'a3', label: 'Save and continue', opensHost: null });
+  });
+
+  it('leaves signing in to the person, whatever fields the page has', async () => {
+    const { deps, asked } = fakes({
+      scans: [[NO_FORM]],
+      outline: outline({
+        hasPassword: true,
+        fields: [{ id: '#user', label: 'Email', kind: 'text', required: true, options: [], filled: false }],
+      }),
+      guide: async () => ({
+        kind: 'sign_in',
+        message: 'Sign in on the page.',
+        next: null,
+        fields: [{ id: '#user', use: 'profile', key: 'email' }],
+      }),
+    });
+    const view = await createAutofill(deps).start({ tabId: 7, profileId: PROFILE_ID, jobId: null });
+    expect(view).toMatchObject({ status: 'no_form', guide: { kind: 'sign_in' } });
+    expect(asked.filter((r) => r.type === 'jobcrawler.fill')).toEqual([]);
+  });
+
+  it('reads the page itself when the api can’t say', async () => {
+    const { deps } = fakes({ scans: [[NO_FORM]], outline: outline({ hasPassword: true }) });
+    const view = (await createAutofill(deps).start({ tabId: 7, profileId: PROFILE_ID, jobId: null })) as NoFormView;
+    expect(view.guide).toMatchObject({ kind: 'sign_in', next: null });
+  });
+
+  it('asks about a pop-up in front of a known form, and still fills it', async () => {
+    const { deps, outlines } = fakes({
+      scans: [[{ form: true, builder: 'pnet', fields: FIELDS.slice(0, 2), dialog: true }]],
+      outline: outline({ dialogs: ['Your profile is incomplete'] }),
+    });
+    const view = (await createAutofill(deps).start({ tabId: 7, profileId: PROFILE_ID, jobId: null })) as FormView;
+    expect(outlines).toHaveLength(1);
+    expect(view.builder).toBe('pnet');
+    expect(view.guide).not.toBeNull();
+    expect(status(view)).toEqual({ first_name: 'filled', email: 'filled' });
+  });
+
+  it('asks nothing about a known form with nothing in front of it', async () => {
+    const { deps, outlines } = fakes({ outline: outline() });
+    const view = (await createAutofill(deps).start({ tabId: 7, profileId: PROFILE_ID, jobId: null })) as FormView;
+    expect(outlines).toEqual([]);
+    expect(view.guide).toBeNull();
+  });
+
+  it('presses the way on, opening a link meant for a new tab beside this one', async () => {
+    const opening = fakes({ acted: { done: true, open: 'https://apply.example.org/job/1' } });
+    expect(await createAutofill(opening.deps).act({ tabId: 7, frameId: 0, ref: 'a1' })).toEqual({
+      tabId: 9,
+      done: true,
+    });
+    expect(opening.opened).toEqual([['https://apply.example.org/job/1', 7]]);
+
+    const pressed = fakes();
+    expect(await createAutofill(pressed.deps).act({ tabId: 7, frameId: 0, ref: 'a1' })).toEqual({
+      tabId: 7,
+      done: true,
+    });
+    const gone = fakes({ acted: { done: false, open: null } });
+    expect(await createAutofill(gone.deps).act({ tabId: 7, frameId: 0, ref: 'a1' })).toEqual({ tabId: 7, done: false });
   });
 });
 

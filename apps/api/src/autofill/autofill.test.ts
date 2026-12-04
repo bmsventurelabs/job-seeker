@@ -5,6 +5,8 @@ import {
   EMPTY_PROFILE_DATA,
   ErrorResponse,
   type FormField,
+  PageGuide,
+  type PageOutline,
   SuggestedAnswer,
 } from '@job-crawler/contracts';
 import { createDatabase, type Database, ping, schema } from '@job-crawler/db';
@@ -110,7 +112,7 @@ describe.skipIf(!available)('autofill (Postgres)', () => {
       version: 'test',
       checkDb: () => ping(database.db),
       auth: { db: database.db, publicUrl: PUBLIC_URL, jwtSecret: SECRET, extensionIds: ['a'.repeat(32)] },
-      autofill: { db: database.db, runs: ai.autofill, suggest: ai.suggestAnswer },
+      autofill: { db: database.db, runs: ai.autofill, suggest: ai.suggestAnswer, guide: ai.pageGuide },
     });
     await new Promise<void>((resolve) => (server = app.listen(0, () => resolve())));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -363,6 +365,90 @@ describe.skipIf(!available)('autofill (Postgres)', () => {
       });
       expect(res.status).toBe(404);
       expect(writer.state.prompts).toEqual([]);
+    });
+  });
+
+  describe('page guide', () => {
+    const outline = (title: string): PageOutline => ({
+      url: 'https://careers.example.com/job/48213/apply',
+      title,
+      headings: ['Apply'],
+      dialogs: [],
+      hasPassword: false,
+      hasCaptcha: false,
+      hasMedia: false,
+      fields: [
+        { id: '#role', label: 'Job title / role', kind: 'text', required: true, options: [], filled: false },
+        { id: '#why', label: 'Why this job?', kind: 'textarea', required: false, options: [], filled: true },
+      ],
+      actions: [
+        { ref: 'a1', label: 'Save and continue', opensHost: null, inDialog: false },
+        { ref: 'a2', label: 'Submit application', opensHost: null, inDialog: false },
+      ],
+    });
+    const guide = (user: Awaited<ReturnType<typeof signIn>>, page: PageOutline) =>
+      user.call('POST', '/page-guide', { outline: page });
+
+    it('reads a page against its own buttons and fields, and keeps the reading for the next visit', async () => {
+      const user = await signIn();
+      fake.state.output = {
+        kind: 'application',
+        message: 'Fill in the form, then continue.',
+        nextRef: 'a1',
+        fields: [
+          { id: '#role', use: 'profile', key: 'currentTitle' },
+          { id: '#nope', use: 'profile', key: 'email' },
+        ],
+      } as never;
+      const res = await guide(user, outline('Apply · Analyst'));
+      expect(res.status).toBe(200);
+      expect(PageGuide.parse(await res.json())).toEqual({
+        kind: 'application',
+        message: 'Fill in the form, then continue.',
+        next: { ref: 'a1', label: 'Save and continue', opensHost: null },
+        fields: [
+          { id: '#role', use: 'profile', key: 'currentTitle' },
+          // Not said: the person's.
+          { id: '#why', use: 'left', key: null },
+        ],
+      });
+      expect(fake.state.prompts.join()).toContain('Job title / role');
+
+      // The same page on another visit, another job number and a value typed in: no model, no AI call counted.
+      fake.state.prompts.length = 0;
+      const again = outline('Apply · Analyst');
+      again.url = 'https://careers.example.com/job/99/apply';
+      again.fields[0]!.filled = true;
+      const other = await signIn();
+      expect((await guide(other, again)).status).toBe(200);
+      expect(fake.state.prompts).toEqual([]);
+      expect(await database.db.select().from(usage).where(eq(usage.userId, other.userId))).toEqual([]);
+    });
+
+    it('never offers a button that submits', async () => {
+      const user = await signIn();
+      fake.state.output = { kind: 'review', message: 'Send it.', nextRef: 'a2', fields: [] } as never;
+      const res = await guide(user, outline('Review · Analyst'));
+      expect(PageGuide.parse(await res.json()).next).toBeNull();
+    });
+
+    it('stops at the daily cap', async () => {
+      const user = await signIn();
+      const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Johannesburg' });
+      await database.db.insert(usage).values({ userId: user.userId, day: today, aiCalls: CAP });
+      expect((await guide(user, outline('Capped'))).status).toBe(429);
+      expect(fake.state.prompts).toEqual([]);
+    });
+
+    it('refuses what isn’t an outline, and anyone signed out', async () => {
+      const user = await signIn();
+      expect((await user.call('POST', '/page-guide', { outline: { url: 'x' } })).status).toBe(400);
+      const res = await fetch(`${base}/page-guide`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ outline: outline('Signed out') }),
+      });
+      expect(res.status).toBe(401);
     });
   });
 
