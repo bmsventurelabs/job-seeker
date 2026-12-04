@@ -94,8 +94,9 @@ function Welcome({ children }: { children: ReactNode }) {
 }
 
 const PRIVACY_POLICY_URL = new URL('/privacy', import.meta.env.WXT_SITE_URL).toString();
+const TERMS_URL = new URL('/terms', import.meta.env.WXT_SITE_URL).toString();
 
-/** The consent POPIA asks for: the policy, and the AI that runs outside South Africa. */
+/** The consent POPIA asks for: the policy (which explains the AI that runs outside South Africa), and the terms. */
 function Agreement({ agreed, onAgreed }: { agreed: boolean; onAgreed(agreed: boolean): void }) {
   return (
     <label className="agreement">
@@ -104,8 +105,12 @@ function Agreement({ agreed, onAgreed }: { agreed: boolean; onAgreed(agreed: boo
         I agree to the{' '}
         <a href={PRIVACY_POLICY_URL} target="_blank" rel="noreferrer">
           privacy policy
+        </a>{' '}
+        and{' '}
+        <a href={TERMS_URL} target="_blank" rel="noreferrer">
+          terms of service
         </a>
-        , including sending my CV and job text to AI services outside South Africa, which delete it within 30 days.
+        .
       </span>
     </label>
   );

@@ -24,6 +24,12 @@ server {
     add_header Cache-Control "no-cache" always;
     try_files /privacy.html =404;
   }
+  # The terms of service, linked beside the privacy policy.
+  location = /terms {
+    include /etc/nginx/security-headers.conf;
+    add_header Cache-Control "no-cache" always;
+    try_files /terms.html =404;
+  }
   # Anything else lands on the home page.
   location / {
     include /etc/nginx/security-headers.conf;

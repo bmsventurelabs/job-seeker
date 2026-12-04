@@ -46,14 +46,18 @@ test('signs in, calls the authenticated Mastra endpoint, stays signed in, signs 
   const page = await context.newPage();
   await page.goto(panel);
 
-  // POPIA: nothing is sent until the person agrees to the policy and to the AI that runs outside South Africa.
+  // POPIA: nothing is sent until the person agrees to the privacy policy and the terms.
   const signIn = page.getByRole('button', { name: 'Sign in with Google' });
   await expect(signIn).toBeDisabled();
   await expect(page.getByRole('link', { name: 'privacy policy' })).toHaveAttribute(
     'href',
     'http://localhost:4173/privacy',
   );
-  await page.getByRole('checkbox', { name: /outside South Africa/ }).check();
+  await expect(page.getByRole('link', { name: 'terms of service' })).toHaveAttribute(
+    'href',
+    'http://localhost:4173/terms',
+  );
+  await page.getByRole('checkbox', { name: /terms of service/ }).check();
   await page.screenshot({ path: test.info().outputPath('sign-in.png') });
   await signIn.click();
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
